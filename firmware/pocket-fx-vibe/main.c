@@ -208,7 +208,7 @@ void vibe_on_event(const vibe_event *e){
        a real control action if no input buffers have arrived. F6 always retries.
        Never request host services from the audio flow or draw loop. */
     int explicit_input=e->type==VIBE_EV_BUTTON&&e->down&&e->id==VB_F6;
-    int gesture=(e->type==VIBE_EV_BUTTON&&e->down)||(e->type==VIBE_EV_ENCODER&&e->value!=0)||(e->type==VIBE_EV_TOUCH&&e->id==VIBE_TOUCH_DOWN);
+    int gesture=((e->type==VIBE_EV_BUTTON||e->type==VIBE_EV_PAD||e->type==VIBE_EV_KEY)&&e->down)||(e->type==VIBE_EV_ENCODER&&e->value!=0)||(e->type==VIBE_EV_TOUCH&&e->id==VIBE_TOUCH_DOWN);
     if(!explicit_input&&gesture&&!input_retried&&!(__atomic_load_n(&input_word,__ATOMIC_ACQUIRE)&3u)){
         input_retried=1;request_input();
     }
@@ -216,6 +216,12 @@ void vibe_on_event(const vibe_event *e){
         local_run=e->down!=0;host_inhibit=0;
         if(!local_run){recording=0;held=latched=raw_held=0;}
         publish();return;
+    }
+    /* Dedicated safety/recovery controls must not be hidden by Help or focus. */
+    if(explicit_input){input_retried=1;request_input();lights();return;}
+    if(e->type==VIBE_EV_BUTTON&&e->down&&e->id==VB_STOP){transport(0);publish();lights();return;}
+    if(e->type==VIBE_EV_BUTTON&&e->down&&e->id==VB_K4){
+        vibe_param_set(P_BYPASS,vibe_param_get(P_BYPASS)>0.5f?0:1);publish();lights();return;
     }
     if(e->type==VIBE_EV_BUTTON&&e->down&&e->id==VB_HOME){help=!help;return;}
     if(help&&e->type==VIBE_EV_BUTTON&&e->down&&e->id==VB_RETURN){help=0;return;}
@@ -232,6 +238,7 @@ void vibe_on_event(const vibe_event *e){
     }
     if(e->type==VIBE_EV_PARAM){
         if(e->id==P_RAW_MIDI&&vibe_param_get(P_RAW_MIDI)<0.5f)raw_held=0;
+        if(e->id==P_LANE&&page==EDIT)latched=0;
         for(unsigned i=0;i<RACK_LANES;++i)if(e->id==lane_param(i)||e->id==lane_param(i)+1)remember_sound(i);
     }
     if(help&&e->type!=VIBE_EV_PARAM)return;
@@ -275,16 +282,13 @@ void vibe_on_event(const vibe_event *e){
             else toggle_cell();break;
         case VB_F4:muted^=1u<<fx;break;
         case VB_REC:record_toggle();break;
-        case VB_K4:vibe_param_set(P_BYPASS,vibe_param_get(P_BYPASS)>0.5f?0:1);break;
         case VB_K1:{uint64_t now=vibe_frames();if(tap_frame&&now>tap_frame){float bpm=60*sr/(float)(now-tap_frame);if(bpm>=40&&bpm<=240){vibe_param_set(P_AUTO,0);vibe_param_set(P_TEMPO,bpm);}}tap_frame=now;break;}
         case VB_K2:vibe_param_set(P_AUTO,vibe_param_get(P_AUTO)>0.5f?0:1);break;
         case VB_K3: {int on=vibe_param_get(P_RAW_MIDI)>0.5f;vibe_param_set(P_RAW_MIDI,on?0:1);if(on)raw_held=0;break;}
         case VB_F5:case VB_K5:set_page(EDIT);break;
-        case VB_F6:input_retried=1;request_input();break;
         case VB_OCT_DOWN:enqueue(CMD_ROTATE_LEFT,fx,0);break;
         case VB_OCT_UP:enqueue(CMD_ROTATE_RIGHT,fx,0);break;
         case VB_PLAY:transport(1);break;
-        case VB_STOP:transport(0);break;
         case VB_LEFT:if(cursor>0)--cursor;break;
         case VB_RIGHT:if(cursor<15)++cursor;break;
         default:break;

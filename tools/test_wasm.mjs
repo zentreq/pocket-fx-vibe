@@ -131,6 +131,37 @@ for(const rate of rates){
   for(let i=0;i<127;++i){sio[i]=0.22;sio[768+i]=-0.43;}
   audio=true;x.vibe_wasm_audio(127,3);audio=false;
   for(let i=0;i<127;++i){assert.equal(sio[256+i],sio[i]);assert.equal(sio[512+i],sio[768+i]);}
+  // A fresh instance, with no supplied input, must request it once on a
+  // physical control action, not require a change of effect selection.
+  const retries=[];
+  const y=new WebAssembly.Instance(mod,{env:{
+    vibe_host_request:id=>retries.push(id),vibe_host_log:()=>{},
+    vibe_host_store:()=>-1
+  }}).exports;
+  y.vibe_wasm_init(rate);
+  assert.equal(retries.filter(id=>id===2).length,1);
+  y.vibe_wasm_audio(64,0);
+  y.vibe_wasm_event(3,1,1,0,0); // F2 LIVE
+  assert.equal(retries.filter(id=>id===2).length,2,'first gesture retries missing input');
+  y.vibe_wasm_event(3,1,1,0,0);
+  assert.equal(retries.filter(id=>id===2).length,2,'retry bounded');
+  y.vibe_wasm_event(3,17,1,0,0); // HOME help
+  y.vibe_wasm_event(3,5,1,0,0); // INPUT available while help visible
+  assert.equal(retries.filter(id=>id===2).length,3);
+  y.vibe_wasm_event(3,13,1,0,0);
+  assert.equal(y.vibe_wasm_param_value(25),1,'bypass works in help');
+  y.vibe_wasm_event(3,13,1,0,0);
+  assert.equal(y.vibe_wasm_param_value(25),0);
+  const late=new Float32Array(y.memory.buffer,y.vibe_wasm_io(),1024);
+  for(let i=0;i<64;++i)late[i]=0.23;
+  y.vibe_wasm_audio(64,1);
+  for(let i=0;i<64;++i)assert.equal(late[256+i],late[i],'late dry input, no FX turn');
+  // STOP must clear a held live lane while help is visible.
+  button(16);button(1);x.vibe_wasm_param_set(1,100);
+  pad(0,1);for(let i=0;i<4;++i)block(256);assert(block(128)>0.001);
+  button(17);button(22);for(let i=0;i<4;++i)block(256);
+  assert.equal(block(128),0,'STOP clears held FX while help visible');
+  button(17);pad(0,0);
   const ptr=x.vibe_wasm_draw();
   assert(new Uint16Array(x.memory.buffer,ptr,480*320).some(v=>v!==0));
   button(4);x.vibe_wasm_draw();button(17);x.vibe_wasm_draw();button(16);x.vibe_wasm_draw();
