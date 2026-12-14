@@ -3,14 +3,14 @@
 #define PFX_RACK_H
 #include "pd_dsp.h"
 #include "original.h"
-#define RACK_LANES 10
+#define RACK_LANES 19
 #define PENDEL_LANES 8
 #define RACK_STEPS 16
 typedef struct {
-    pd_node nodes[PENDEL_LANES];
+    pd_node nodes[PENDEL_LANES], extra[3];
     pfx_original original;
     float rate;
-    _Alignas(8) uint8_t pool[16384];
+    _Alignas(8) uint8_t pool[262144];
     float gain[RACK_LANES], slew, master;
     uint16_t last[RACK_LANES];
     int ready;

@@ -26,6 +26,8 @@ int rack_init(performance_rack *r,float rate) {
     for(unsigned i=0;i<PENDEL_LANES;++i) {
         if(pd_node_make(&r->nodes[i],&a,modules[i],(uint32_t)rate)) return 0;
     }
+    const PendelDSP *extra[3]={&PD_FX_FLANGER,&PD_FX_DELAY,&PD_FX_ROOM};
+    for(unsigned i=0;i<3;++i)if(pd_node_make(&r->extra[i],&a,extra[i],(uint32_t)rate))return 0;
     r->rate=rate;
     r->slew=1.0f/(rate*0.004f);
     r->master=1;
@@ -63,6 +65,29 @@ void rack_process(performance_rack *r,const uint32_t words[RACK_LANES],
             r->gain[9]=approach(r->gain[9],(mask&512u)?1:0,r->slew);
             float repeated=original_repeat(&r->original,signal[j],r->rate,bpm,words[9]>>16&255u,words[9]>>24,r->gain[9]>0);
             signal[j]=safe(signal[j]+(repeated-signal[j])*r->gain[9]);
+            original_history(&r->original,signal[j]);
+            for(unsigned k=0;k<6;++k){unsigned i=10+k;float target=(mask&(1u<<i))?1:0;
+                r->gain[i]=approach(r->gain[i],target,r->slew);
+                float y=original_extra(&r->original,k,signal[j],r->rate,bpm,words[i]>>16&255u,words[i]>>24,r->gain[i]>0);
+                signal[j]=safe(signal[j]+(y-signal[j])*r->gain[i]);
+            }
+        }
+        for(unsigned k=0;k<3;++k){
+            unsigned i=16+k;float target=(mask&(1u<<i))?1:0;
+            if(r->gain[i]==0&&target==0)continue;
+            pd_node *node=&r->extra[k];unsigned values=words[i]>>16;
+            if(r->last[i]!=(uint16_t)values||r->gain[i]==0){
+                node->dsp->set_param(node->state,0,(int32_t)(((values&255u)*32767u+127u)/255u));
+                node->dsp->set_param(node->state,1,(int32_t)(((values>>8)*32767u+127u)/255u));
+                r->last[i]=(uint16_t)values;
+            }
+            pd_sample q[PD_BLOCK];
+            for(unsigned j=0;j<n;++j)q[j]=pd_sat16((int32_t)(signal[j]*32768.0f));
+            node->dsp->process(node->state,q,q,n);
+            for(unsigned j=0;j<n;++j){
+                r->gain[i]=approach(r->gain[i],target,r->slew);
+                signal[j]=safe(signal[j]+((float)pd_sat16(q[j])/32768.0f-signal[j])*r->gain[i]);
+            }
         }
     }
     for(unsigned j=0;j<n;++j) {
