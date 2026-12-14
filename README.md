@@ -2,7 +2,7 @@
 
 A native, open-source performance audio-effects processor built with the VIBE FM SDK, based on the public [Pendel](https://github.com/hugelton/Pendel) firmware by Leo Kuroshita (Hügelton Instruments).
 
-**Status: first 0.1.0-dev native WASM build passed host tests and SDK stage-1 validation. Browser/plugin/hardware listening tests pending.**
+****Status: 0.2.0-dev source introduces the performance grid; CI validation pending.**native WASM build passed host tests and SDK stage-1 validation. Browser/plugin/hardware listening tests pending.**
 
 [Download the first verified development artifact](https://github.com/zentreq/pocket-fx-vibe/actions/runs/49364860415/artifacts/16798280018) (GitHub login may be required). Extract the outer ZIP; install the inner pocket-fx-vibe.zip into the VIBE plugin, or use the WASM with the native browser host. Start with low monitoring volume and raise Wet mix (defaults to dry).
 
@@ -29,4 +29,4 @@ The intended combined firmware license is GPL-3.0-only, as required by Pendel. P
 
 Independent project; not endorsed by upstream maintainers or hardware vendors. No third-party logos are used.
 
-The first prototype exposes four actual Pendel effects (Crush, Tremolo, Filter, Drive), mono input, wet/dry control and native parameter automation. The sequencer and preset persistence are not implemented yet.
+The earlier 0.1.0-dev was a DSP bring-up only. The new 0.2.0-dev is an original eight-lane performance rack with a one-bar step grid, live triggering, native parameters and transport. No private source or proprietary reference material imported.ndel effects (Crush, Tremolo, Filter, Drive), mono input, wet/dry control and native parameter automation. The sequencer and preset persistence are not implemented yet.
