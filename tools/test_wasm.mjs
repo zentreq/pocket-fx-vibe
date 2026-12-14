@@ -13,7 +13,8 @@ for(const rate of rates){
   }}).exports;
   x.vibe_wasm_init(rate);
   assert(requests.includes(2));assert.equal(x.vibe_wasm_flows(),2);
-  assert.equal(x.vibe_wasm_param_count(),20);
+  assert.equal(x.vibe_wasm_param_count(),25);
+  x.vibe_wasm_param_set(20,0); // deterministic transport tests in manual mode
   let sample=0;
   function block(n,input=true){
     const io=new Float32Array(x.memory.buffer,x.vibe_wasm_io(),1024);
@@ -30,8 +31,9 @@ for(const rate of rates){
   const pad=(id,down)=>x.vibe_wasm_event(1,id,down,down?1:0,0);
   assert.equal(block(256),0,'empty pattern dry');
   button(1); // live
-  for(let fx=0;fx<8;++fx){
-    x.vibe_wasm_param_set(2+2*fx,80);x.vibe_wasm_param_set(3+2*fx,70);
+  for(let fx=0;fx<10;++fx){
+    const p=fx<8?2+2*fx:21+2*(fx-8);
+    x.vibe_wasm_param_set(p,80);x.vibe_wasm_param_set(p+1,70);
     pad(fx,1);for(let n=1;n<=256;++n)block(n);
     let sum=0;for(let i=0;i<32;++i)sum+=block(256);
     assert(sum/32>0.0005,`lane ${fx} must alter input at ${rate}`);
@@ -98,8 +100,14 @@ for(const rate of rates){
   button(22);dv.setFloat64(tp+24,0,true);
   for(let i=0;i<4;++i)block(256);assert.equal(block(128),0,'local STOP inhibits running host pattern');
   dv.setInt32(tp+4,0,true);x.vibe_wasm_event(8,0,0,0,0);
+  // Verify native stereo routing preserves different input channels in bypass.
+  x.vibe_wasm_param_set(1,0);for(let i=0;i<4;++i)block(256);
+  const sio=new Float32Array(x.memory.buffer,x.vibe_wasm_io(),1024);
+  for(let i=0;i<127;++i){sio[i]=0.22;sio[768+i]=-0.43;}
+  audio=true;x.vibe_wasm_audio(127,3);audio=false;
+  for(let i=0;i<127;++i){assert.equal(sio[256+i],sio[i]);assert.equal(sio[512+i],sio[768+i]);}
   const ptr=x.vibe_wasm_draw();
   assert(new Uint16Array(x.memory.buffer,ptr,480*320).some(v=>v!==0));
   button(4);x.vibe_wasm_draw();button(17);x.vibe_wasm_draw();button(16);x.vibe_wasm_draw();
-  console.log(`WASM ${rate} Hz: eight live lanes, overlap, variable blocks, transport, raw MIDI, overdub replay and host seek/stop PASS`);
+  console.log(`WASM ${rate} Hz: ten live lanes, overlap, stereo bypass, variable blocks, transport, MIDI, overdub and host seek/stop PASS`);
 }

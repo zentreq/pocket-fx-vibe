@@ -9,3 +9,8 @@ ${CC:-cc} -std=c11 -O1 -g -Wall -Wextra -Werror -fsanitize=address,undefined -fn
     vendor/pendel/src/dsp/*.c build/pd_tables.c firmware/pocket-fx-vibe/engine.c tests/test_engine.c \
     -o build/test_engine -lm
 build/test_engine
+
+# Test original tempo acquisition and rejection with causal generated fixtures.
+${CC:-cc} -std=c11 -O1 -g -Wall -Wextra -fsanitize=address,undefined -fno-sanitize-recover=all \
+ -Ifirmware/pocket-fx-vibe firmware/pocket-fx-vibe/tempo.c tests/test_tempo.c -o build/test_tempo -lm
+build/test_tempo
