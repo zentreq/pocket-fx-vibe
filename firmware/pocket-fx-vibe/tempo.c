@@ -178,13 +178,20 @@ static void primary_hop(pfx_tempo *t,float feature){
             /* A strong double-period peak is not automatically a half-tempo
                beat. Prefer a supported dance-range interpretation at acquisition,
                then preserve the established metrical level while evidence is weak. */
-            if(best>=50){
-                unsigned half=(best+1)/2;
-                unsigned h=half;
-                if(p->corr[half-1]>p->corr[h])h=half-1;
-                if(p->corr[half+1]>p->corr[h])h=half+1;
+            /* An integer-multiple lag can win because its period lands on
+               a feature sample more precisely. Only choose a shorter period
+               with its own strong correlation and two-period support. */
+            unsigned original=best;float original_score=score;
+            for(unsigned divisor=4;divisor>=2;--divisor){
+                unsigned center=(original+divisor/2)/divisor;
+                if(center<25||center>100)continue;
+                unsigned h=center;
+                if(center>25&&p->corr[center-1]>p->corr[h])h=center-1;
+                if(center<100&&p->corr[center+1]>p->corr[h])h=center+1;
                 float fast=candidate_score(p,h);
-                if(h>=25&&fast>=0.82f*score&&p->corr[h]>=0.78f*p->corr[best]){best=h;score=fast;}
+                if(fast>=0.78f*original_score&&p->corr[h]>=0.72f*p->corr[original]){
+                    best=h;score=fast;break;
+                }
             }
             if(p->target>0){
                 unsigned near=(unsigned)(60*t->rate/(t->hop*p->target)+0.5f);
