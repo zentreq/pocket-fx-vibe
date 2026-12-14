@@ -59,6 +59,7 @@ static void loop_fx(pfx_full_dsp *s,unsigned f,const uint16_t *v,float bpm,float
     float span=clamp(z->span*(1+(z->cycle&1?swing:-swing)+delta*((int)(z->cycle&3)-1.5f)),8,(float)z->valid-2);
     float p=clamp(z->read/span,0,1);
     float speed=f==0?(v[1]-200.0f)/100:mix((v[1]+25.0f)/100,(v[2]+25.0f)/100,curved(p,v[3]/100.0f));
+    if(speed==0){*a=*b=0;return;}
     float back=speed<0?1+z->read:span-z->read+1;
     float edge=clamp(s->rate*0.003f/dec,1,span/4);
     float seam=fade(z->read,span,edge);

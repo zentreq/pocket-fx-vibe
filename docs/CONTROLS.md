@@ -98,3 +98,19 @@ I confirmed audio now starts immediately in the browser. B accumulates fractiona
 0.5.3 verification: [CI and artifact](https://github.com/zentreq/pocket-fx-vibe/actions/runs/49385414029) passed. Private source-song offline replay confirms stable BPM and actual stopped preset processing; live browser UI and host knob feedback still need retest. See IMPLEMENTATION.md for quantitative results and limitations.
 
 0.6.1: K6 GRID → F1 BANK, F1 CAT, DATA/B browse, F3 APPLY, F2 SAVE user slot, F4/F5 PREV/NEXT, RETURN close. K5 FX → F5 SOUND uses same browse/apply/save. Factory patterns have two bars; −/+ navigates, SHIFT −/+ rotates. See PARITY.md.
+
+## 0.7.0 Box control map (supersedes earlier versions)
+
+| Page | F1 | F2 | F3 | F4 | F5 | F6 |
+|---|---|---|---|---|---|---|
+| GRID | BANK | LIVE | STEP | MUTE | EDIT | INPUT |
+| LIVE | PERFORM | GRID | PAINT hold | ERASE hold | LATCH | INPUT |
+| PERFORM | TRIG 1 hold | TRIG 2 hold | TRIG 3 hold | ASSIGN last trigger | LIVE | INPUT |
+| EDIT | BANK- | ALL/STEP | AUDIT | BANK+ | SOUND | INPUT |
+| BANK | CAT | SAVE | APPLY | PREV | NEXT | INPUT |
+| SOUND | — | SAVE | APPLY | PREV | NEXT | INPUT |
+| LENGTH | — | — | APPLY | PREV | NEXT | INPUT |
+
+K1 TAP, K2 AUTO, K3 raw MIDI, K4 BYPASS, K5 FX, K6 GRID. SHIFT+K6 opens 1/2/4/8/16/32/64 bars. −/+ selects bar, SHIFT −/+ rotates the selected lane with its step automation. A selects lane, B changes sound (or browses in menus), DATA selects step/menu entry. Encoders 1–4 edit occupied controls in EDIT (4 controls per bank), elsewhere 1/2 first two parameters, 3 master wet, 4 BPM. SHIFT+F2 in EDIT toggles fine/coarse; F2 toggles ALL/STEP. STEP modifies the selected painted cell and paint default for controls 1/2; lane-wide controls remain common. ALL modifies the corresponding value on every painted cell. Sound recall sets all settings and both automated values across painted cells. In PERFORM, SHIFT+F1–3 assigns the selected lane; alternatively F4 assigns the last pressed trigger. Dedicated transport stays global. Rec overdubs active FX; LIVE paint/erase holds follow current audio playhead. RETURN closes a menu or returns from EDIT to its prior page. HOME help. Pads/touch are optional. 
+
+Factory patterns open at GLITCH and retain length, page, clock and edit cursor; repeating/truncating preserves original two-bar phrases. User slots save while stopped after queued edits drain; overwriting requires confirmation. Host storage success is explicitly shown; unsupported host or full storage leaves a RAM-only copy. Each original lane has six original factory sounds and INIT, four user slots. The five bonus Pendel effects retain independently authored variations. Numeric display is unit-converted, host automation uses exact discrete state indices. Not all physical units are printed alongside the value on the compact display.

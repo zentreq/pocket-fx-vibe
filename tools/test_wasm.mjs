@@ -50,14 +50,14 @@ for(const rate of rates){
     // Select USER 1 deterministically by walking to last entry then back 31.
     for(let i=0;i<16;++i)enc(6,32);enc(6,-31);
     block(256,true);button(1);assert(h.store.has('pat-00.v1'),'persistent pattern slot');
-    const stored=h.store.get('pat-00.v1');const sv=new DataView(stored.buffer,stored.byteOffset,stored.byteLength);assert.equal(sv.getUint32(8,true),64,'stored length 64');assert.equal(sv.getUint16(28,true),Math.min(bits+1,14),'stored lane state');
+    const stored=h.store.get('pat-00.v1');const sv=new DataView(stored.buffer,stored.byteOffset,stored.byteLength);assert.equal(sv.getUint32(8,true),64,'stored length 64');assert.equal(sv.getUint16(28,true),Math.min(bits+1,14),'stored lane state');assert.equal((sv.getUint32(372+1008*4,true)>>>31),1,'stored final-bar cell enabled');
     // Restart: read both files, restore user pattern and original values.
     const z=host(rate,h.store);z.param(20,0);z.button(14);z.button(4);z.enc(6,-4);z.button(2);z.block(256,true);
     assert.equal(z.get(2),6,'persistent sound survives reinit');
     z.button(22);z.button(15);z.event(6,1);z.button(15);z.event(6,0);z.enc(6,6);z.block(256,true);z.button(2);z.block(256,true);
     z.button(0);for(let i=0;i<16;++i)z.enc(6,32);z.enc(6,-31);z.block(256,true);z.button(2);z.block(256,true);z.button(16);
     assert.equal(z.get(2),Math.min(bits+1,14),'persistent pattern restores lane values');
-    const dv=new DataView(z.x.memory.buffer),tp=z.x.vibe_wasm_transport();dv.setInt32(tp,1,true);dv.setInt32(tp+4,1,true);dv.setFloat32(tp+8,120,true);dv.setInt32(tp+12,4,true);dv.setInt32(tp+16,4,true);dv.setFloat64(tp+24,63*4,true);
+    const dv=new DataView(z.x.memory.buffer),tp=z.x.vibe_wasm_transport();dv.setInt32(tp,1,true);dv.setInt32(tp+4,1,true);dv.setFloat32(tp+8,120,true);dv.setInt32(tp+12,4,true);dv.setInt32(tp+16,4,true);dv.setFloat64(tp+24,63*4,true);z.button(23); // explicit PLAY clears STOP inhibit
     for(let i=0;i<5;++i)z.block(256,true);assert(z.block(256,true)>0.001,'64th bar is audible after restart');
     dv.setFloat64(tp+24,0,true);for(let i=0;i<5;++i)z.block(256,true);assert.equal(z.block(256,true),0,'blank first bar remains dry');
     z.button(22);dv.setInt32(tp,0,true);dv.setInt32(tp+4,0,true);

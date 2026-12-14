@@ -1,28 +1,23 @@
-# Pocket FX 1.7 to VIBE parity audit
+# Pocket FX 1.7 → VIBE parity audit
 
-Original inventory: 14 families, 116 controls, 440 original factory patterns (including INIT), 84 factory sounds, 32 session pattern slots, four session FX sound slots per effect, 1–64 bars and two per-step parameter values. VIBE 0.5.3 was only a ten-lane prototype, not a feature-complete port.
+## 0.7.0 implementation
 
-## 0.6.1
+Original source: zentreq/pocket-fx at e95db5969a676d66370cf4e69c7a4d1404420ed2. Original 14 families, 116 occupied controls, 440 original patterns, 84 original factory sounds and three trigger assignments. The native port now represents all these data and controls. Extra Pendel Tremolo/Drive/Wah/Fuzz/Noise add 15 controls. Six global controls make 137 native parameters. All DSP for the core fourteen is independently authored for VIBE; the five extras use previously verified public GPL Pendel source.
 
-| Original family | Native VIBE lane | Implementation |
-|---|---|---|
-| LOOP | Repeat | Existing original repeat; reverse and full division modes pending |
-| VARSPEED | Varspeed | New variable-rate history reader |
-| GRAIN | Grain | New two-grain overlap engine |
-| RING | Ring | New bipolar oscillator multiplier |
-| VINYL | Vinyl | New slowing/starting history reader |
-| SPECTRUM | Spectrum | New spaced taps, not full spectral processor |
-| TONAL | Tonal | New tuned feedforward comb |
-| CRUSH | Crush | Public Pendel |
-| FILTER | Filter | Public Pendel; extended modes pending |
-| PHASER | Phaser | Public Pendel |
-| MOD | Mod | Public Pendel flanger, other modes pending |
-| DELAY | Delay | Public Pendel delay |
-| REVERB | Reverb | Public Pendel room |
-| LEVEL | Gate | Original rhythmic gate; tremolo separate, pan/level modes pending |
+| Gap from 0.6.1 | 0.7.0 |
+|---|---|
+| 116 parameters | All original state ranges, occupied controls, 3x3 editor with four-encoder banks and coarse/fine. Original physical values displayed where mapped. |
+| 84 original FX sounds | All original authored names and numeric values; six per original family, four user slots + INIT. |
+| 440 pattern settings | Original names, masks, category, converted per-step pair and lane-wide state, assignments. Conversion reimplemented from GPL-authored migration tables. |
+| Sequence lengths | 1–64 power-of-two bars; grow repeats, shorten discards tail. Recall adapts to current length. |
+| Per-step automation | First two values per painted cell, ALL/STEP, rotation carries automation, live recording paints current pair. |
+| User storage | 32 pattern files + sound-bank file, version/checksum/bounds validated, explicit save, RAM fallback if host storage fails. |
+| Three performance triggers | Dedicated Box PERFORM page, F1–3 hold, Shift+F1–3 assign, F4 reassign. |
+| Live paint/erase | F3/F4 held follow playhead, F5 latch. |
+| Stereo processing | Native stereo path, stereo modulation/pan/spread/width. |
 
-Tremolo, Drive, Wah, Fuzz and Noise remain extra lanes. 19 lanes total, two values each; these are not the complete 116-control engines. Original 440 rhythm names, categories and both 16-step masks retained exactly, remapped to native lane IDs. Only these authored GPL rhythm data are reused; old sound values, motions and assignments are **not** imported. The applied native sounds differ. 6 native factory variations, INIT and 4 RAM user slots per lane; not the original 84 FX presets. 32 RAM user pattern slots save both masks and lane values. One bar at startup, two on factory recall; 4–64 bars and per-step automation pending. No power-loss persistence. 
+## Independent engine differences
 
-Controls: K6 GRID then F1 BANK; F1 category, B/DATA browse, F3 APPLY, F2 SAVE in user slot (stopped), F4/F5 prev/next, RETURN close. K5 FX then F5 SOUND; B/DATA browse, F3 APPLY, F2 SAVE in user slot (repeat to overwrite), RETURN close. In two-bar grid −/+ choose bar; SHIFT −/+ rotate. A scrolls rack. F3 LIVE latches selected lane. Stop/bypass/input remain global. 
+LOOP: variable-direction history reader, bounded decimated capture, size/swing/decay, pan and mix; VARSPEED: curved speed envelope and bounded capture; GRAIN: up to three triangular-window heads, pitch/tempo combined, jitter/width; RING: four carrier shapes, modulated frequency and channel phase; VINYL: slowing/starting history with scratch, rate, pattern and smoothness; SPECTRUM: 1–4 colored taps; TONAL: two feedback tuned taps with tone/width; CRUSH: quantizer, hold, three-band pre-EQ and drive; FILTER: 16 selections including comb and four original ladder-like colors, two vowel endpoints; PHASER: 1–4 allpasses; MOD: modulated delay, tone modes and feedback; DELAY: musical stereo delay with independent times, two crossfaded pitch feedback taps, tone and quality; REVERB: four-tap recirculating room, predelay, filters, width; LEVEL: gate/tremolo/pan/gain, gain and hard ceiling. Per-lane wet is smoothed, master dry/wet independent. These are native approximations, not original hardware or commercial DSP equivalence. Quality/capture limits differ with sample rate; full granular transport independence, exact filter color/reverb response, transient behavior, automatic downbeat detection and overload protection on real hardware remain unqualified. Parameter-state schema changed from 0.6.1; no DAW automation migration guarantee. 
 
-Build validation: [CI 49390375596](https://github.com/zentreq/pocket-fx-vibe/actions/runs/49390375596) passed native SDK and five-rate WASM tests. Local downloaded WASM test with screen draws between physical button down/up events: FX browser applied 25/5 Crush variation, produced nonzero wet difference, saved USER 1, applied another preset, recalled USER 1 exactly; walked through all 440 factory recall events with finite output; final factory pattern produced nonzero wet output across two bars. This is a recall-path smoke test, not individual listening tests or proof of exact parameter parity. [Artifact](https://github.com/zentreq/pocket-fx-vibe/actions/runs/49390375596/artifacts/16808236839). Real hardware/browser retest required. No claim of identical audio or complete control/preset parity.
+Verification so far: host tests validate all 440 expanded records and 84 factory sound domains, 64-bar repeats/truncation, rotation, corruption rejection, all fourteen core engines at five sample rates and all 84 factory sounds rendering finite stereo at 48 kHz. SDK stage 1 passed. Browser/DAW/Box listening, individual conditional parameter audibility, actual host storage reload and dense real-device CPU qualification remain outstanding. WASM test harness simulates SDK storage rather than testing IndexedDB/microSD or a DAW.

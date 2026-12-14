@@ -2242,8 +2242,8 @@ static const bank_category bank_categories[]={
 {"TRANSITIONS",386,18},
 {"EXPERIMENTAL",404,18},
 {"MULTI FX",422,18},
-{"BASIC",0,1},
-{"USER",440,32}
+{"USER",440,32},
+{"BASIC",0,1}
 };
 #define BANK_CATEGORIES (sizeof bank_categories/sizeof bank_categories[0])
 #endif
