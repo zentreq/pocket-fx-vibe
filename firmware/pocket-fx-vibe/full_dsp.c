@@ -98,7 +98,8 @@ static void vinyl_fx(pfx_full_dsp *s,const uint16_t *v,float bpm,float *a,float 
     if(wrap){z->age=0;z->read=0;}
     if(!v[0])return;
     float duration=s->rate*(v[6]==2?v[0]*0.005f:v[0]*0.01f*60/bpm);
-    float p=clamp(z->age++/duration,0,1),shape=mix(p,curved(p,v[4]/100.0f),v[1]/100.0f);
+    /* Independent slope and curvature warps; center is neutral for each. */
+    float p=clamp(z->age++/duration,0,1),shape=curved(curved(p,v[1]/100.0f),v[4]/100.0f);
     float speed=v[6]==1?shape:1-shape;
     z->phase[0]=frac(z->phase[0]+(v[3]+1)*0.25f*bpm/(60*s->rate));
     z->read=clamp(z->read+1-speed,0,PFX_CAP-4);

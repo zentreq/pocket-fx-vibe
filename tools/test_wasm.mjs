@@ -107,3 +107,21 @@ for(const rate of rates){
     h.button(13);for(let i=0;i<5;++i)h.block(256,true);assert.equal(h.block(256,true),0,'loud bypass unchanged');
     console.log('Loud dry and bypass transparency PASS');
 }
+
+/* VINYL SLOPE must be audible even with CURVE at its neutral midpoint. */
+{
+    function render(slope){
+        const h=host(48000);
+        h.param(20,0);h.param(18,128);h.param(0,13);
+        const v=[300,slope,75,12,50,4,0,56,100];
+        for(let i=0;i<9;++i)h.param(ids[13][i],v[i]);
+        for(let i=0;i<375;++i)h.block(256,true);
+        h.button(14);h.button(2);
+        let sum=0;
+        for(let i=0;i<750;++i)sum+=h.block(256,true);
+        return sum;
+    }
+    const a=render(0),b=render(100);
+    assert(Math.abs(a-b)>0.001,'VINYL SLOPE independently changes output at neutral CURVE');
+    console.log('VINYL independent SLOPE / CURVE PASS');
+}
