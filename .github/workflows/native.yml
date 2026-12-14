@@ -1,0 +1,24 @@
+name: Native Vibe
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: mlugg/setup-zig@v2
+        with:
+          version: 0.13.0
+      - name: Host DSP tests
+        run: sh tools/test.sh
+      - name: Build and verify native WASM
+        run: sh tools/build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pocket-fx-vibe-native-dev
+          path: dist/
+          if-no-files-found: error

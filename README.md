@@ -2,7 +2,9 @@
 
 A native, open-source performance audio-effects processor built with the VIBE FM SDK, based on the public [Pendel](https://github.com/hugelton/Pendel) firmware by Leo Kuroshita (Hügelton Instruments).
 
-**Status: source audit and port planning. No runnable build yet.**
+**Status: 0.1.0-dev native prototype source. Build and runtime verification pending.**
+
+[Implementation and build instructions](docs/IMPLEMENTATION.md) · [Native CI](https://github.com/zentreq/pocket-fx-vibe/actions)
 
 ## Scope
 
@@ -24,3 +26,5 @@ The intended combined firmware license is GPL-3.0-only, as required by Pendel. P
 - [Native porting guide](https://thefirmwarehub.com/lab/docs/port-from-fm1/).
 
 Independent project; not endorsed by upstream maintainers or hardware vendors. No third-party logos are used.
+
+The first prototype exposes four actual Pendel effects (Crush, Tremolo, Filter, Drive), mono input, wet/dry control and native parameter automation. The sequencer and preset persistence are not implemented yet.
