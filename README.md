@@ -50,3 +50,7 @@ See [parity audit](docs/PARITY.md) for what has actually been ported versus inde
 ### 0.7.2 qualified development candidate
 
 [Download](https://github.com/zentreq/pocket-fx-vibe/actions/runs/49406832531/artifacts/16813584770) · [Native + browser CI](https://github.com/zentreq/pocket-fx-vibe/actions/runs/49406832531) · [Qualification report](docs/QUALIFICATION-0.7.2.md). Native 190/220 BPM, confidence-gated bar launch, 19-lane stress, actual Chromium AudioWorklet and IndexedDB reload, SDK Launchpad LED output and SMC-PAD mapping through simulated ports. Hardware and public host retests remain necessary.
+
+### 0.7.3 performance workflow and input diagnostics
+
+B opens the complete multi-FX pattern bank from LIVE/GRID/PERFORM; A selects a group while B/DATA select a preset. F3 applies the complete pattern, another F3 closes the browser, and PLAY starts playback if stopped. The applied group/name remain visible on the sequencer; `*` indicates edited state. Per-FX sound recall remains in FX EDIT. SHIFT+FX opens the pattern bank from any page. F6 requests input; SHIFT+F6 explicitly plays a quiet half-second 440 Hz output test, not a generated input. SILENT means connected buffers but no recent measurable signal. The firmware cannot reopen a live browser MediaStream itself. See [0.7.3 notes](docs/QUALIFICATION-0.7.3.md).

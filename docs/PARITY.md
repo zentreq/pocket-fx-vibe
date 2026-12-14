@@ -37,3 +37,7 @@ Final 0.7.1 qualification: [report](QUALIFICATION-0.7.1.md), [CI](https://github
 ## 0.7.2 remaining qualifications
 
 [Full report](QUALIFICATION-0.7.2.md). Native extended high-tempo and annotated beat/bar launch, dense 19-lane stress, actual Chromium SDK worklet/IndexedDB persistence and simulated-port controller translation tested. Physical-device overload protection, real hardware MIDI/LED/Bluetooth, public host/DAW behavior and original-device listening remain unqualified. The four-beat accent estimator is conditional, not universal downbeat recognition. Synthetic comparison stimuli supplied, no original-device capture.
+
+## 0.7.3 usability regression
+
+The multi-FX library was present but poorly discoverable. B now directly opens the complete pattern bank; A changes group while B/DATA browse, F3 applies/then closes. Applied group/name stays visible; actual multi-lane recall and playback have a new native test. Signal loss/recovery, silent status and an explicit low-level output test have additional browser qualification. Physical BlackHole/Common live-stream behavior still needs direct verification.

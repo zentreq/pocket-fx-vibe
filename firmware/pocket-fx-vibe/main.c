@@ -654,10 +654,10 @@ static const char *fmt_value(unsigned l,unsigned k,unsigned v,char *b){
     return vg_itoa(v,b);
 }
 static const char *pattern_name(unsigned id,char *b){if(id<FACTORY_PATTERNS)return bank_records[id].name;b[0]='U';b[1]='S';b[2]='E';b[3]='R';b[4]=' ';unsigned n=id-FACTORY_PATTERNS+1;b[5]='0'+n/10;b[6]='0'+n%10;b[7]=0;return b;}
-static void preset_strip(int y,uint32_t color){char b[12];vg_rect(8,y,464,12,0x29343e);vg_text(bank_categories[bank_category_for(pattern_id)].name,12,y+1,VG_SMALL,color,0);vg_text(pattern_name(pattern_id,b),127,y+1,VG_SMALL,0xf2f2f2,0);if(pattern_dirty)vg_text("*",455,y+1,VG_SMALL,0xe6a45e,0);}
+static void preset_strip(int y,uint32_t color){char b[12];vg_rect(8,y,464,18,0x29343e);vg_text(bank_categories[bank_category_for(pattern_id)].name,12,y+3,VG_SMALL,color,0);vg_text(pattern_name(pattern_id,b),127,y+3,VG_SMALL,0xf2f2f2,0);if(pattern_dirty)vg_text("*",455,y+3,VG_SMALL,0xe6a45e,0);}
 static void soft_draw(uint32_t color){for(unsigned i=0;i<6;++i){vg_rect(i*80+1,282,78,37,0x29343e);vg_text(soft_name(i),i*80+6,293,VG_SMALL,color,0);}}
 static void dial(int x,int y,int enc,const char *label,const char *value,float norm,uint32_t color){
-    vg_rect(x,y,108,66,0x202830);vg_text(label,x+5,y+4,VG_SMALL,0xc0c9d1,0);vg_circle(x+22,y+40,15,0x39464e);
+    vg_rect(x,y,108,60,0x202830);vg_text(label,x+5,y+4,VG_SMALL,0xc0c9d1,0);vg_circle(x+22,y+40,15,0x39464e);
     float phase=0.375f+0.75f*norm;vg_line(x+22,y+40,x+22+10*vd_sin(phase+0.25f),y+40+10*vd_sin(phase),2,color);
     vg_text(value,x+43,y+30,VG_MED,0xf2f2f2,0);vibe_led_ring(enc,norm,0);vibe_link_encoder(enc,label,value);
 }
@@ -668,18 +668,20 @@ void vibe_on_draw(uint16_t *fb){
     if(page==BANK||page==SOUNDS||page==LENGTH){
         vg_text(page==BANK?"MULTI-FX PRESETS":page==SOUNDS?"FX SOUND BANK":"SEQUENCE LENGTH",10,8,VG_BIG,0xf2f2f2,0);
         vg_text(page==BANK?bank_categories[bank_category_for(menu_index)].name:page==SOUNDS?labels[l]:"BARS",10,40,VG_MED,color,0);
-        unsigned total=page==BANK?FACTORY_PATTERNS+32:page==SOUNDS?11:7,rows=page==BANK?5:7,start=menu_index>rows/2?menu_index-rows/2:0;if(start+rows>total)start=total-rows;
-        if(page==BANK){char pos[12],name[12];unsigned cat=bank_category_for(menu_index);vg_text(vg_itoa(menu_index-bank_categories[cat].first+1,pos),400,40,VG_MED,color,0);vg_text(pattern_name(menu_index,name),10,64,VG_MED,0xf2f2f2,0);char count[12];if(menu_index<FACTORY_PATTERNS){vg_text(vg_itoa(bank_records[menu_index].count,count),386,64,VG_MED,color,0);vg_text("FX",414,64,VG_SMALL,color,0);}vg_text("A GROUP / B PRESET",10,87,VG_SMALL,0x9caab5,0);}
+        unsigned total=page==BANK?FACTORY_PATTERNS+32:page==SOUNDS?11:7,rows=page==BANK?5:7,lower=0;
+        if(page==BANK){const bank_category *cat=&bank_categories[bank_category_for(menu_index)];lower=cat->first;total=lower+cat->count;if(rows>cat->count)rows=cat->count;}
+        unsigned start=menu_index>lower+rows/2?menu_index-rows/2:lower;if(start+rows>total)start=total-rows;
+        if(page==BANK){char pos[12],name[12];unsigned cat=bank_category_for(menu_index);vg_text(vg_itoa(menu_index-bank_categories[cat].first+1,pos),381,40,VG_MED,color,0);vg_text("/",408,40,VG_MED,0x9caab5,0);char max[12];vg_text(vg_itoa(bank_categories[cat].count,max),423,40,VG_MED,color,0);vg_text(pattern_name(menu_index,name),10,64,VG_MED,0xf2f2f2,0);char count[12];if(menu_index<FACTORY_PATTERNS){vg_text(vg_itoa(bank_records[menu_index].count,count),386,64,VG_MED,color,0);vg_text("FX",414,64,VG_SMALL,color,0);}vg_text("A GROUP / B PRESET",10,87,VG_SMALL,0x9caab5,0);}
         for(unsigned row=0;row<rows;++row){unsigned k=start+row;int y=(page==BANK?101:66)+row*28;char num[12],val[12];
             const char *name=page==SOUNDS?sound_name(l,k):page==LENGTH?vg_itoa(1u<<k,val):k<FACTORY_PATTERNS?bank_records[k].name:"USER";
             vg_rect(10,y,460,26,k==menu_index?0x35434d:0x202830);
-            vg_text(vg_itoa(page==BANK&&k>=FACTORY_PATTERNS?k-FACTORY_PATTERNS+1:k+1,num),18,y+4,VG_MED,0xaab9c5,0);
+            vg_text(vg_itoa(page==BANK?k-lower+1:k+1,num),18,y+4,VG_MED,0xaab9c5,0);
             vg_text(name,67,y+4,VG_MED,k==menu_index?color:0xe6edf2,0);
             int empty=page==SOUNDS?k>=6&&k<=9&&!(sound_bank.valid[l]&(1u<<(k-6))):page==BANK&&k>=FACTORY_PATTERNS&&!(saved_valid&(1u<<(k-FACTORY_PATTERNS)));
             if(empty)vg_text("EMPTY",380,y+5,VG_SMALL,0x82919c,0);else if(page==BANK&&k==pattern_id)vg_text("ACTIVE",400,y+5,VG_SMALL,0x68c8b7,0);
         }
-        if(page==BANK)preset_strip(245,color);
-        vg_text(page==BANK&&storage_status==2&&!running()?"APPLIED - PRESS PLAY TO HEAR":storage_message(),10,264,VG_SMALL,color,0);soft_draw(0xf2f2f2);vibe_link_page(page==BANK?"BANK":page==SOUNDS?"SOUNDS":"LENGTH");lights();return;
+        if(page==BANK)preset_strip(244,color);
+        vg_text(page==BANK&&storage_status==2&&!running()?"APPLIED - PRESS PLAY TO HEAR":storage_message(),10,page==BANK?266:264,VG_SMALL,color,0);soft_draw(0xf2f2f2);vibe_link_page(page==BANK?"BANK":page==SOUNDS?"SOUNDS":"LENGTH");lights();return;
     }
     const char *title=page==GRID?"PATTERN":page==LIVE?"LIVE":page==PERFORM?"PERFORM":"FX EDIT";
     vg_text("POCKET FX",10,8,VG_BIG,0xf2f2f2,0);vg_text(title,160,7,VG_MED,color,0);vibe_link_page(title);
@@ -702,7 +704,7 @@ void vibe_on_draw(uint16_t *fb){
         for(unsigned j=0;j<3;++j){int x=10+j*155;unsigned a=assign[j];vg_rect(x,72,148,132,trigger_down&(1u<<j)?colors[a]:0x29343e);
             char n[8];vg_text(vg_itoa(j+1,n),x+10,84,VG_BIG,trigger_down&(1u<<j)?0x14191e:colors[a],0);vg_text(labels[a],x+10,128,VG_MED,trigger_down&(1u<<j)?0x14191e:0xf2f2f2,0);vg_text(j==last_trigger?"ASSIGN":"HOLD",x+10,170,VG_SMALL,0x9caab5,0);}
         vg_text("SHIFT + F1-3 ASSIGNS SELECTED LANE",10,210,VG_SMALL,0x9caab5,0);
-        vg_text(labels[l],10,235,VG_BIG,color,0);preset_strip(264,color);
+        vg_text(labels[l],10,235,VG_BIG,color,0);preset_strip(261,color);
     }else{
         unsigned first=l<10?0:l-9;
         for(unsigned beat=0;beat<4;++beat){char b[8];vg_text(vg_itoa(beat+1,b),87+beat*96,44,VG_SMALL,0x9caab5,0);}
@@ -714,9 +716,9 @@ void vibe_on_draw(uint16_t *fb){
             if(active&(1u<<i))vg_rect(77,y+1,5,11,colors[i]);}
         preset_strip(198,color);
         char a[16],b[16],c[16],d[16];unsigned av=knob_get(l,0),bv=knob_get(l,1);float mix=vibe_param_get(P_MIX);
-        dial(9,210,VE_1,pfx_knobs[l][0].name,fmt_value(l,0,av,a),(float)av/pfx_knobs[l][0].max,color);
-        dial(126,210,VE_2,pfx_knobs[l][1].name,fmt_value(l,1,bv,b),(float)bv/pfx_knobs[l][1].max,color);
-        dial(243,210,VE_3,"Master wet",vg_ftoa(mix,0,c),mix/100,color);dial(360,210,VE_4,"BPM",vg_ftoa(effective,1,d),bound(effective-40,200)/200,color);
+        dial(9,218,VE_1,pfx_knobs[l][0].name,fmt_value(l,0,av,a),(float)av/pfx_knobs[l][0].max,color);
+        dial(126,218,VE_2,pfx_knobs[l][1].name,fmt_value(l,1,bv,b),(float)bv/pfx_knobs[l][1].max,color);
+        dial(243,218,VE_3,"Master wet",vg_ftoa(mix,0,c),mix/100,color);dial(360,218,VE_4,"BPM",vg_ftoa(effective,1,d),bound(effective-40,200)/200,color);
     }
     vibe_link_encoder(VE_A,"Lane",labels[l]);char pn[12];vibe_link_encoder(VE_B,page==EDIT?"Sound":"Preset",page==EDIT?sound_name(l,sound_slot[l]):pattern_name(pattern_id,pn));char stepstr[12];vibe_link_encoder(VE_DATA,"Step",vg_itoa(selected_step+1,stepstr));
     vibe_led_ring(VE_A,(float)l/(PFX_LANES-1),0);vibe_led_ring(VE_B,page==EDIT?(float)sound_slot[l]/11:(float)pattern_id/(FACTORY_PATTERNS+31),0);vibe_led_ring(VE_DATA,selected_step/15.0f,0);

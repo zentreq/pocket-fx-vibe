@@ -118,3 +118,13 @@ Factory patterns open at GLITCH and retain length, page, clock and edit cursor; 
 ## 0.7.2 timing
 
 SHIFT+PLAY: arm bar 1 on the next credible beat (ARM until launch). SHIFT+K1/TAP: try confident repeating four-beat accent, falling back to beat alignment when accent evidence is absent. If no credible beat exists, manual launch. Host tempo/position remains authoritative. See QUALIFICATION-0.7.2.md.
+
+## 0.7.3 preset workflow (supersedes earlier B mapping)
+
+| Mode | A | B | DATA |
+|---|---|---|---|
+| LIVE / GRID / PERFORM | Select effect lane | Open multi-FX browser | Step |
+| Multi-FX browser | Select group | Select preset | Select preset |
+| FX EDIT | Select effect lane | Recall individual FX sound | Step |
+
+SHIFT+K5 (FX) opens the multi-FX bank directly. GRID F1 BANK still works. F3 APPLY replaces all stored lanes, parameters, step automation and assignments; another F3 closes. RETURN closes without applying a merely browsed entry. Recall keeps the existing clock and factory length; user length is restored. Press PLAY if stopped. The visible active preset strip tracks group/name; `*` indicates editing. F1 CAT and F4/F5 PREV/NEXT remain available. No keyboard/pads required. F6 INPUT requests the host input, SHIFT+F6 outputs an explicitly requested quiet 0.5 s 440 Hz diagnostic tone. SILENT means input buffers are open but no recent measurable samples; toggle the host Audio input off/on to reopen its stream if needed.
