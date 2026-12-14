@@ -162,6 +162,34 @@ for(const rate of rates){
   button(17);button(22);for(let i=0;i<4;++i)block(256);
   assert.equal(block(128),0,'STOP clears held FX while help visible');
   button(17);pad(0,0);
+  // Box-only workflow: no pad, keyboard, touch, or encoder press.
+  const z=new WebAssembly.Instance(mod,{env:{vibe_host_request:()=>{},vibe_host_log:()=>{},vibe_host_store:()=>-1}}).exports;
+  z.vibe_wasm_init(rate);z.vibe_wasm_param_set(20,0);
+  let frame=0;
+  function zblock(n){
+    const io=new Float32Array(z.memory.buffer,z.vibe_wasm_io(),1024);
+    let sum=0;for(let i=0;i<n;++i)io[i]=0.35*Math.sin(2*Math.PI*441*(frame+i)/rate);
+    z.vibe_wasm_audio(n,1);frame+=n;
+    for(let i=0;i<n;++i)sum+=Math.abs(io[256+i]-io[i]);
+    return sum/n;
+  }
+  const zb=(id,down=1)=>z.vibe_wasm_event(3,id,down,0,0);
+  zb(21); // REC; starts local clock and LIVE
+  zb(2); // F3 latch selected lane, records at playhead
+  for(let i=0;i<Math.ceil(step*0.55/128);++i)zblock(128);
+  zb(2);zb(21);zb(22); // release, disarm, stop
+  for(let i=0;i<4;++i)zblock(256);
+  zb(0);zb(23); // GRID, PLAY
+  for(let i=0;i<4;++i)zblock(256);
+  assert(zblock(128)>0.001,'Box-only recorded first step replays');
+  for(let i=0;i<Math.ceil(step*1.3/128);++i)zblock(128);
+  assert.equal(zblock(128),0,'unpainted second step dry');
+  zb(6);zb(23);zb(6,0); // SHIFT + PLAY: re-mark bar, no BPM change
+  for(let i=0;i<4;++i)zblock(256);
+  assert(zblock(128)>0.001,'Box-only manual phase reset returns to recorded first step');
+  assert.equal(z.vibe_wasm_param_value(18),120);
+  zb(17);zb(22);for(let i=0;i<4;++i)zblock(256);
+  assert.equal(zblock(128),0,'STOP remains global in help');
   const ptr=x.vibe_wasm_draw();
   assert(new Uint16Array(x.memory.buffer,ptr,480*320).some(v=>v!==0));
   button(4);x.vibe_wasm_draw();button(17);x.vibe_wasm_draw();button(16);x.vibe_wasm_draw();

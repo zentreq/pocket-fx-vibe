@@ -72,3 +72,19 @@ Safety follow-up: STOP, INPUT and master bypass remain directly accessible while
 | CV/clock/pedal | Optional mappings, never required for core operation |
 
 These are proposed routes, not an assertion of feature parity. Dedicated STOP, PLAY, REC, output VOLUME and input recovery remain global. VIBE Box is the acceptance baseline; external controllers are additional controls, not a prerequisite.
+
+### Proposed final soft-key allocation (next implementation stages)
+
+K1 TAP, K2 AUTO, K3 MIDI/settings, K4 BYPASS, K5 FX, K6 SEQ are global direct keys. F6 INPUT remains available from every main page and Help. No repeated encoder roles. The future page actions below are a design contract, not current controls:
+
+| Page | F1 | F2 | F3 | F4 | F5 | F6 |
+|---|---|---|---|---|---|---|
+| SEQ | BANK (pattern browser) | LIVE | STEP | MUTE | LENGTH | INPUT |
+| LIVE | PERFORM | GRID | PAINT (hold) | ERASE (hold) | LATCH | INPUT |
+| PERFORM | TRIG 1 | TRIG 2 | TRIG 3 | ASSIGN | LIVE | INPUT |
+| FX | SOUND | BANK- | AUDIT | ALL/STEP | BANK+ | INPUT |
+| Pattern/sound browser | CATEGORY- | CATEGORY+ | APPLY | SAVE | CANCEL | INPUT |
+| LENGTH | 1/2 | 4/8 | 16/32 | 64 | APPLY | INPUT |
+| TEMPO/settings | TAP | AUTO | HALF | DOUBLE | BAR 1 | INPUT |
+
+A selects lane; B selects FX sound. DATA selects step in SEQ; in menus it browses choices. Encoders 1–4 select parameter bank values in FX, while default LIVE/SEQ retain 1/2 effect parameters, 3 wet, 4 BPM. Global output volume always belongs to host. Future multi-bar -/+ navigates bar/page, SHIFT -/+ rotates. Dedicated REC/STOP/PLAY do not depend on these pages. RETURN closes a submenu to its previous page; short HOME shows page-specific controls. All mandatory operations are reachable using physical controls even with touch disabled. Exact UI implementation and state-preservation testing remain future work.

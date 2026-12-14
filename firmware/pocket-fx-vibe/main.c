@@ -209,10 +209,10 @@ void vibe_on_event(const vibe_event *e){
     /* Init requests may precede the browser's user gesture. Retry once from
        a real control action if no input buffers have arrived. F6 always retries.
        Never request host services from the audio flow or draw loop. */
-    if(e->type==VIBE_EV_BUTTON&&e->id==VB_SHIFT){shift_down=e->down;return;}
+    if(e->type==VIBE_EV_BUTTON&&e->id==VB_SHIFT)shift_down=e->down;
     int explicit_input=e->type==VIBE_EV_BUTTON&&e->down&&e->id==VB_F6;
     int gesture=((e->type==VIBE_EV_BUTTON||e->type==VIBE_EV_PAD||e->type==VIBE_EV_KEY)&&e->down)||(e->type==VIBE_EV_ENCODER&&e->value!=0)||(e->type==VIBE_EV_TOUCH&&e->id==VIBE_TOUCH_DOWN);
-    if(!explicit_input&&gesture&&!input_retried&&!(__atomic_load_n(&input_word,__ATOMIC_ACQUIRE)&3u)){
+    if(!explicit_input&&gesture&&!input_retried&&(!(__atomic_load_n(&input_word,__ATOMIC_ACQUIRE)&3u)||!(__atomic_load_n(&meters_word,__ATOMIC_ACQUIRE)&255u))){
         input_retried=1;request_input();
     }
     if(e->type==VIBE_EV_TRANSPORT && e->id==VIBE_TRANSPORT_PLAY){
@@ -223,6 +223,8 @@ void vibe_on_event(const vibe_event *e){
     /* Dedicated safety/recovery controls must not be hidden by Help or focus. */
     if(explicit_input){input_retried=1;request_input();lights();return;}
     if(e->type==VIBE_EV_BUTTON&&e->down&&e->id==VB_STOP){transport(0);publish();lights();return;}
+    if(e->type==VIBE_EV_BUTTON&&e->down&&e->id==VB_PLAY){if(shift_down&&!vibe_transport()->has)__atomic_store_n(&phase_reset,1,__ATOMIC_RELEASE);transport(1);publish();lights();return;}
+    if(e->type==VIBE_EV_BUTTON&&e->down&&e->id==VB_REC){record_toggle();publish();lights();return;}
     if(e->type==VIBE_EV_BUTTON&&e->down&&e->id==VB_K4){
         vibe_param_set(P_BYPASS,vibe_param_get(P_BYPASS)>0.5f?0:1);publish();lights();return;
     }
@@ -268,8 +270,8 @@ void vibe_on_event(const vibe_event *e){
         pad_action(e->id,1,0);
     }else if(e->type==VIBE_EV_TOUCH&&e->id==VIBE_TOUCH_DOWN){
         int x=VIBE_TOUCH_X(e),y=VIBE_TOUCH_Y(e);
-        if(y>=50&&y<50+15*RACK_LANES&&x>=8&&x<470){
-            unsigned next=(unsigned)(y-50)/15;
+        if(y>=58&&y<58+14*RACK_LANES&&x>=8&&x<470){
+            unsigned next=(unsigned)(y-58)/14;
             if(page==EDIT&&next!=fx)latched=0;
             vibe_param_set(P_LANE,(float)next);
             if(x>=86&&page==GRID){cursor=(x-86)/24;toggle_cell();}
@@ -284,14 +286,14 @@ void vibe_on_event(const vibe_event *e){
             else if(page==EDIT)latched=(latched&(1u<<fx))?0:1u<<fx;
             else toggle_cell();break;
         case VB_F4:muted^=1u<<fx;break;
-        case VB_REC:record_toggle();break;
+        
         case VB_K1:{uint64_t now=vibe_frames();if(tap_frame&&now>tap_frame){float bpm=60*sr/(float)(now-tap_frame);if(bpm>=40&&bpm<=240){vibe_param_set(P_AUTO,0);vibe_param_set(P_TEMPO,bpm);}}tap_frame=now;break;}
         case VB_K2:vibe_param_set(P_AUTO,vibe_param_get(P_AUTO)>0.5f?0:1);break;
         case VB_K3: {int on=vibe_param_get(P_RAW_MIDI)>0.5f;vibe_param_set(P_RAW_MIDI,on?0:1);if(on)raw_held=0;break;}
         case VB_F5:case VB_K5:set_page(EDIT);break;
         case VB_OCT_DOWN:enqueue(CMD_ROTATE_LEFT,fx,0);break;
         case VB_OCT_UP:enqueue(CMD_ROTATE_RIGHT,fx,0);break;
-        case VB_PLAY:if(shift_down&&!vibe_transport()->has)__atomic_store_n(&phase_reset,1,__ATOMIC_RELEASE);transport(1);break;
+        
         case VB_LEFT:if(cursor>0)--cursor;break;
         case VB_RIGHT:if(cursor<15)++cursor;break;
         default:break;
@@ -398,31 +400,32 @@ void vibe_on_draw(uint16_t *fb){
     vg_text(tm==5?"HOST":tm==4?"HOLD":tm==3?"FALLBACK":tm==2?"PRIMARY":tm==1?"SEARCH":"MAN",210,25,VG_SMALL,tm==2||tm==3?0x68c8b7:0x9caab5,0);
     vg_text(!ready?"DRY ONLY":(v&32)?"HOST":(v&16)?"RUN":"STOP",395,12,VG_MED,0xb9c9d2,0);
     vg_text(sound_names[sound_slot[fx]],10,34,VG_SMALL,color,0);
+    vg_text(labels[fx],55,34,VG_SMALL,color,0);
     vg_text(input_caption(),395,28,VG_SMALL,(__atomic_load_n(&input_word,__ATOMIC_ACQUIRE)&3u)?0x68c8b7:0xe6a45e,0);
     unsigned meters=__atomic_load_n(&meters_word,__ATOMIC_ACQUIRE);
     vg_text("IN",276,7,VG_SMALL,0x9caab5,0);vg_text("OUT",276,22,VG_SMALL,0x9caab5,0);
     vg_rect(304,10,66,7,0x29343e);vg_rect(304,25,66,7,0x29343e);
     vg_rect(304,10,(int)(66*(meters&255u)/255),7,0x68c8b7);vg_rect(304,25,(int)(66*((meters>>8)&255u)/255),7,0xe6a45e);
     if(recording){vg_circle(150,16,4,0xf36b72);}
-    if(vibe_param_get(P_RAW_MIDI)>0.5f)vg_text("MIDI",42,34,VG_SMALL,0x88aaff,0);
+    if(vibe_param_get(P_RAW_MIDI)>0.5f)vg_text("MIDI",10,44,VG_SMALL,0x88aaff,0);
     for(unsigned beat=0;beat<4;++beat){
-        char b[8];vg_text(vg_itoa((int)beat+1,b),87+(int)beat*96,35,VG_SMALL,0x9caab5,0);
+        char b[8];vg_text(vg_itoa((int)beat+1,b),87+(int)beat*96,44,VG_SMALL,0x9caab5,0);
     }
     for(unsigned i=0;i<RACK_LANES;++i){
-        int y=50+(int)i*15;
-        vg_rect(8,y,464,14,i==fx?0x28343d:0x1b242c);
-        vg_rect(8,y,3,14,(muted&(1u<<i))?0x555555:colors[i]);
+        int y=58+(int)i*14;
+        vg_rect(8,y,464,13,i==fx?0x28343d:0x1b242c);
+        vg_rect(8,y,3,13,(muted&(1u<<i))?0x555555:colors[i]);
         vg_text(labels[i],16,y,VG_SMALL,i==fx?0xf2f2f2:0xbac6ce,0);
         for(unsigned s=0;s<16;++s){
             int x=86+(int)s*24;
             uint32_t fill=(pattern_at(i)&(1u<<s))?((muted&(1u<<i))?0x56606a:colors[i]):(s%4==0?0x35434d:0x29343e);
             vg_rect(x,y+2,20,10,fill);
             if(i==fx&&s==(unsigned)cursor&&page!=LIVE){
-                vg_rect(x,y,20,1,0xffffff);vg_rect(x,y+13,20,1,0xffffff);
+                vg_rect(x,y,20,1,0xffffff);vg_rect(x,y+12,20,1,0xffffff);
             }
             if((v&16)&&s==playhead)vg_rect(x+8,y+2,4,10,0xffffff);
         }
-        if(page!=GRID&&((held|latched|raw_held)&(1u<<i)))vg_rect(77,y+1,5,12,colors[i]);
+        if(page!=GRID&&((held|latched|raw_held)&(1u<<i)))vg_rect(77,y+1,5,11,colors[i]);
     }
     vf_begin();
     char a[16],b[16],c[16],d[16];
