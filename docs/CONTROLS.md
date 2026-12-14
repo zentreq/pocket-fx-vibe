@@ -1,0 +1,51 @@
+# Pocket FX — VIBE control inventory (0.5.0-dev)
+
+I want every existing function accessible on the VIBE Box without a keyboard, pad controller or encoder click to select sounds. The VIBE FM browser/plugin has 16 pads and 25 keys as additional inputs; they are not required. Hardware and ABI sources: [VIBE hardware](https://github.com/Vibe-FM-SDK/vibe-fm-sdk/blob/af3ca4e2d4ee30ed088253c0dd60cf5ebf12d324/HARDWARE.md), [UI guide](https://github.com/Vibe-FM-SDK/vibe-fm-sdk/blob/af3ca4e2d4ee30ed088253c0dd60cf5ebf12d324/UI-GUIDE.md). No private FM-1 source or presets imported.
+
+## Observed issue and source audit
+
+I found audio did not start until I turned the FX knob beside the display once. Previous 0.4.0-dev source indeed aliases VE_A with VE_1 for lane choice and VE_B with VE_2 for step selection in Grid/Live. VE_4 changes lane in Edit, tempo elsewhere; K4 duplicates REC; F4 duplicates PLAY/STOP. DATA was assigned to focus navigation, not direct step/preset selection. The rack itself passes dry input when no lanes are active, even at 100% master wet. CI 49374676267 succeeded, but the previous WASM test set a parameter before testing initial audio. Updated test sends audio immediately after init before any parameter, control or draw event. No browser startup/root-cause verification yet. Input state comes from actual audio callback pointers: WAIT = no callback; NO IN = callback without input; IN 1/IN 2/STEREO = buffers supplied, not a guarantee of nonzero samples or audible output. F6 explicitly requests audio; first user button/encoder/touch gesture retries once if input missing. Host may still require permission, audio engine activation or correct routing. No DSP/tempo/FX selection should be necessary to hear dry input.
+
+## Physical inventory and assignment
+
+| Control | SDK ID | Old mapping | 0.5.0-dev |
+|---|---|---|---|
+| Volume | host | output level | unchanged; no firmware event |
+| A | VE_A | duplicate lane | effect lane all pages |
+| B | VE_B | duplicate step | BASE / SOFT / HARD / USER sound |
+| 1 | VE_1 | lane or parameter | selected FX parameter 1 |
+| 2 | VE_2 | step or parameter | selected FX parameter 2 |
+| 3 | VE_3 | wet | master wet |
+| 4 | VE_4 | tempo or lane | manual BPM; leaves auto |
+| DATA turn | VE_DATA | focus | step cursor, no press needed |
+| DATA push / ENTER | VB_DATA_PUSH / VB_ENTER | focus | optional F3 action; long hold enters focus |
+| F1 | VB_F1 | Grid | Grid |
+| F2 | VB_F2 | Live | Live |
+| F3 | VB_F3 | step/latch | Grid toggle, Live latch, Edit audition |
+| F4 | VB_F4 | play/stop | mute/unmute selected pattern lane (non-destructive) |
+| F5 | VB_F5 | Edit | Edit |
+| F6 | VB_F6 | input request | explicit input/retry; status and LED |
+| K1 | VB_K1 | tap | tap |
+| K2 | VB_K2 | audio auto | audio auto |
+| K3 | VB_K3 | raw MIDI | raw MIDI |
+| K4 | VB_K4 | duplicate REC | master bypass; preserves wet amount |
+| K5 | VB_K5 | Edit | FX Edit shortcut |
+| K6 | VB_K6 | Grid | sequencer shortcut |
+| - / + | VB_OCT_DOWN / VB_OCT_UP | unused | rotate selected lane left/right one step (wrap) |
+| REC | VB_REC | overdub | live overdub |
+| STOP / PLAY | VB_STOP / VB_PLAY | transport | dedicated transport |
+| RETURN | VB_RETURN | Grid | Live start page; focus exits first |
+| HOME | VB_HOME | help | short help; long/shift host library |
+| SHIFT | VB_SHIFT | SDK | host Play Keys / focus walk retained |
+| Touch | VIBE_EV_TOUCH | soft keys / dials | select lane; Grid tap cell; soft keys / dials |
+| 16 pads | VIBE_EV_PAD | optional | Grid steps, Live hold first 10 lanes |
+| 25 keys | VIBE_EV_KEY | unused | not necessary for effects; no synth |
+| External LEFT/RIGHT | VB_LEFT / VB_RIGHT | cursor | cursor compatibility |
+
+B cycles four session sound slots per lane; BASE original parameter defaults, SOFT/HARD new two-parameter variations, USER last manual/automation change. Selecting A does not change values. No presets saved to disk or imported. F1/K6, F5/K5 are intentional direct-page shortcuts, not duplicated encoder roles. F3 is a physical button for toggling, so DATA push is optional. Pattern mute does not mute manual audition/live trigger. Bypass affects processed sound, not recording or clock, and restores previous mix on release.
+
+## Feature inventory and remaining work
+
+Implemented: eight licensed Pendel DSP lanes (Crush, Tremolo, Filter, Drive, Phaser, Auto-wah, Fuzz, Noise), original Gate and Repeat; stereo input, master wet, dry monitor, per-lane two params, one-bar 16-step pattern, live hold/latch, overdub, host transport, tap/manual/auto BPM and confidence, RGB SDK feedback, mapped controller plus opt-in raw ch10 input, audio meters, touch/focus, session sound variants, mute, bypass and rotation.
+
+Present in public vendored DSP but not exposed: flanger, tape wobble, pitch, room, amp, delay, input conditioning, gain, synth. Require arena/memory/sample-rate/parameter audits before integrating; amp/filter multi-parameter control needs more than two controls. Not yet implemented: reverse, multibar patterns/scenes, saved presets, persistent patterns, audio looper, parameter recording, direct pad LED protocol, multiple independent raw controller sources, pedal/CV features. Original private firmware features are not automatically transferable; public source admission still applies. No hardware claims from UI renderings. CI and real host startup test pending.

@@ -13,8 +13,7 @@ for(const rate of rates){
   }}).exports;
   x.vibe_wasm_init(rate);
   assert(requests.includes(2));assert.equal(x.vibe_wasm_flows(),2);
-  assert.equal(x.vibe_wasm_param_count(),25);
-  x.vibe_wasm_param_set(20,0); // deterministic transport tests in manual mode
+  assert.equal(x.vibe_wasm_param_count(),26);
   let sample=0;
   function block(n,input=true){
     const io=new Float32Array(x.memory.buffer,x.vibe_wasm_io(),1024);
@@ -29,7 +28,20 @@ for(const rate of rates){
   }
   const button=id=>x.vibe_wasm_event(3,id,1,0,0);
   const pad=(id,down)=>x.vibe_wasm_event(1,id,down,down?1:0,0);
-  assert.equal(block(256),0,'empty pattern dry');
+  assert.equal(block(256),0,'first audio callback dry before ANY event or draw');
+  x.vibe_wasm_param_set(20,0); // deterministic transport tests in manual mode
+  const enc=(id,v)=>x.vibe_wasm_event(4,id,0,v,0);
+  // Distinct control roles, no encoder click required.
+  enc(4,1);assert.equal(x.vibe_wasm_param_value(0),1,'A selects lane');
+  const before=x.vibe_wasm_param_value(4);
+  enc(0,1);assert.equal(x.vibe_wasm_param_value(4),before+1,'1 adjusts parameter');
+  assert.equal(x.vibe_wasm_param_value(0),1,'1 must not change lane');
+  enc(5,1);assert.equal(x.vibe_wasm_param_value(4),58,'B selects BASE after USER');
+  enc(5,1);assert.equal(x.vibe_wasm_param_value(4),30,'B selects SOFT');
+  enc(5,1);assert.equal(x.vibe_wasm_param_value(4),80,'B selects HARD');
+  enc(5,1);assert.equal(x.vibe_wasm_param_value(4),before+1,'B restores USER');
+  enc(4,-1);assert.equal(x.vibe_wasm_param_value(0),0);
+  enc(3,1);assert.equal(x.vibe_wasm_param_value(18),121,'4 adjusts BPM');
   button(1); // live
   for(let fx=0;fx<10;++fx){
     const p=fx<8?2+2*fx:21+2*(fx-8);
@@ -45,11 +57,17 @@ for(const rate of rates){
   assert(block(128)>0.001);
   x.vibe_wasm_param_set(1,0);for(let i=0;i<4;++i)block(256);
   assert.equal(block(128),0);
-  x.vibe_wasm_param_set(1,100);pad(0,0);pad(1,0);
+  x.vibe_wasm_param_set(1,100);
+  button(13);assert.equal(x.vibe_wasm_param_value(25),1,'K4 bypass');
+  for(let i=0;i<4;++i)block(256);assert.equal(block(128),0);
+  button(13);assert.equal(x.vibe_wasm_param_value(25),0);
+  for(let i=0;i<4;++i)block(256);assert(block(128)>0.001);
+  pad(0,0);pad(1,0);
   for(let i=0;i<4;++i)block(256);
-  button(0);x.vibe_wasm_param_set(0,0);pad(0,1);pad(0,0); // first step
+  button(0);x.vibe_wasm_param_set(0,0);enc(6,1);enc(6,-1);button(2); // first step without pads or encoder push
+  button(8);button(7); // rotate right then left, preserving first step
   x.vibe_wasm_param_set(0,1);pad(0,1);pad(0,0); // overlap
-  x.vibe_wasm_param_set(18,120);button(3); // local play
+  x.vibe_wasm_param_set(18,120);button(23); // dedicated PLAY
   let wet=0;let dry=0;let at=0;
   const step=rate/8;
   while(at<step*2.7){
@@ -62,6 +80,9 @@ for(const rate of rates){
   assert.equal(dry,0,'unpainted second step dry');
   button(22);for(let i=0;i<4;++i)block(256);
   assert.equal(block(33,false),0);
+  const reqBefore=requests.filter(i=>i===2).length;
+  button(5);assert.equal(requests.filter(i=>i===2).length,reqBefore+1,'F6 retries input explicitly');
+  assert.equal(block(128),0,'late input dry without FX change');
   assert.equal(block(127),0,'STOP clears live and stops pattern');
   button(1);
   const midi=(st,n,v)=>x.vibe_wasm_event(5,0,0,0,st|(n<<8)|(v<<16));
@@ -95,6 +116,10 @@ for(const rate of rates){
   assert.equal(block(128),0,'stopped host is authoritative');
   dv.setInt32(tp+4,1,true);dv.setFloat64(tp+24,0,true);
   for(let i=0;i<4;++i)block(256);assert(block(128)>0.001,'host plays first step');
+  x.vibe_wasm_param_set(0,0);button(3);x.vibe_wasm_param_set(0,1);button(3);
+  for(let i=0;i<4;++i)block(256);assert.equal(block(128),0,'F4 mutes both pattern lanes without erasing');
+  button(3);x.vibe_wasm_param_set(0,0);button(3);
+  for(let i=0;i<4;++i)block(256);assert(block(128)>0.001,'unmute restores pattern');
   dv.setFloat64(tp+24,0.75,true);
   for(let i=0;i<4;++i)block(256);assert.equal(block(128),0,'host seeks to blank step');
   button(22);dv.setFloat64(tp+24,0,true);
