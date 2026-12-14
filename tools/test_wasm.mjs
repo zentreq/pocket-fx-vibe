@@ -169,3 +169,20 @@ for(const rate of rates){
     assert.notEqual(h.get(6),250,'group change recalls different settings');
     console.log('Direct B pattern browser, multi-lane recall, group navigation and running playback PASS');
 }
+
+/* DATA push and ENTER commit; RETURN cancels without changing the preset. */
+{
+    const h=host(48000);
+    h.param(20,0);h.block(256,true);
+    const before=h.get(6);
+    h.enc(5,1);h.enc(6,1);h.button(16);h.block(256,true);
+    assert.equal(h.get(6),before,'RETURN leaves prior pattern unchanged');
+    h.enc(5,1);h.button(24);h.block(256,true);
+    assert.equal(h.get(6),250,'DATA click loads GLITCH GRID');
+    h.button(23);let diff=0;for(let i=0;i<750;++i)diff+=h.block(256,true);
+    assert(diff>0.1,'DATA confirmed pattern plays');
+    h.enc(5,1);h.enc(4,1);h.button(9);h.block(256,true);
+    assert.notEqual(h.get(6),250,'ENTER confirms new group');
+    const selected=h.get(6);h.enc(6,1);h.block(256,true);assert.equal(h.get(6),selected);
+    console.log('Preset overlay DATA click, ENTER confirm, RETURN cancel and playback PASS');
+}
