@@ -2,9 +2,9 @@
 
 A native, open-source performance audio-effects processor built with the VIBE FM SDK, based on the public [Pendel](https://github.com/hugelton/Pendel) firmware by Leo Kuroshita (Hügelton Instruments).
 
-**Status: 0.7.0-dev — full original preset data, 116 core parameter domains, independent stereo DSP, 64-bar automation, persistent user banks and Box performance. Final WASM regression verification in progress.**
+**Status: 0.7.0-dev — full original preset data, 116 core parameter domains, independent stereo DSP, 64-bar automation, persistent user banks and Box performance. Host and native WASM CI passed; browser and hardware retest pending.**
 
-[Download verified 0.6.1-dev development artifact](https://github.com/zentreq/pocket-fx-vibe/actions/runs/49390375596/artifacts/16808236839) (GitHub login may be required). Extract the outer ZIP; install the inner pocket-fx-vibe.zip into the VIBE plugin, or use the WASM with the native browser host. Start with low monitoring volume. All effects are inactive at startup; dry input should pass immediately.
+[Download verified 0.7.0-dev development artifact](https://github.com/zentreq/pocket-fx-vibe/actions/runs/49397205038/artifacts/16810577773) (GitHub login may be required). Extract the outer ZIP; install the inner pocket-fx-vibe.zip into the VIBE plugin, or use the WASM with the native browser host. Start with low monitoring volume. All effects are inactive at startup; dry input should pass immediately.
 
 [Implementation and build instructions](docs/IMPLEMENTATION.md) · [Native CI](https://github.com/zentreq/pocket-fx-vibe/actions)
 
@@ -40,3 +40,5 @@ The auto-tempo implementation is original and experimental; the selected source 
 See [parity audit](docs/PARITY.md) for what has actually been ported versus independently rebuilt.
 
 0.7.0 changes the native parameter schema; do not assume automation compatibility with earlier development builds. See [parity audit](docs/PARITY.md) and [Box controls](docs/CONTROLS.md).
+
+[Verified 0.7.0-dev artifact](https://github.com/zentreq/pocket-fx-vibe/actions/runs/49397205038/artifacts/16810577773) · [CI 49397205038](https://github.com/zentreq/pocket-fx-vibe/actions/runs/49397205038)
