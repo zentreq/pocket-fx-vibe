@@ -113,6 +113,9 @@ static uint32_t saved_masks[USER_PATTERNS][RACK_LANES];
 static uint8_t saved_values[USER_PATTERNS][RACK_LANES][2], saved_bars[USER_PATTERNS];
 static uint32_t saved_valid;
 static unsigned sequence_bars,edit_bar;
+static float discrete_delta[3];
+static unsigned preview_mask,preview_frames,phase_follow;
+static uint32_t activity_word;
 static unsigned bank_category_for(unsigned id){
     for(unsigned i=0;i<BANK_CATEGORIES;++i)if(id>=bank_categories[i].first&&id<bank_categories[i].first+bank_categories[i].count)return i;
     return 0;
