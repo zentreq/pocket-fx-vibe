@@ -48,7 +48,8 @@ void pfx_snapshot_apply(pfx_sequence *s,const pfx_snapshot *d,unsigned bars){
 uint32_t pfx_snapshot_hash(const pfx_snapshot *s){
     const unsigned char *p=(const unsigned char *)s;uint32_t h=2166136261u;
     unsigned offset=(unsigned)((const unsigned char *)&s->check-p);
-    for(unsigned i=0;i<sizeof *s;++i)if(i<offset||i>=offset+4){h^=p[i];h*=16777619u;}return h;
+    for(unsigned i=0;i<sizeof *s;++i){if(i<offset||i>=offset+4){h^=p[i];h*=16777619u;}}
+    return h;
 }
 int pfx_snapshot_valid(const pfx_snapshot *s){
     if(s->magic!=PFX_SNAPSHOT_MAGIC||s->version!=1||!pfx_bars_valid(s->bars)||s->check!=pfx_snapshot_hash(s))return 0;
