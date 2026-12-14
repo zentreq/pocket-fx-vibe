@@ -2,7 +2,7 @@
 #include "rack.h"
 #include "pd_effects.h"
 #include "pd_modules.h"
-static const PendelDSP *const modules[RACK_LANES] = {
+static const PendelDSP *const modules[PENDEL_LANES] = {
     &PD_FX_CRUSH, &PD_FX_TREMOLO, &PD_FX_FILTER, &PD_FX_DRIVE,
     &PD_FX_PHASER, &PD_FX_WAH, &PD_FX_FUZZ, &PD_FX_NOISE
 };
@@ -21,20 +21,21 @@ int rack_init(performance_rack *r,float rate) {
     if (!pd_tables_select((uint32_t)rate)) return 0;
     pd_arena a;
     pd_arena_init(&a,r->pool,sizeof r->pool);
-    for(unsigned i=0;i<RACK_LANES;++i) {
+    for(unsigned i=0;i<PENDEL_LANES;++i) {
         if(pd_node_make(&r->nodes[i],&a,modules[i],(uint32_t)rate)) return 0;
     }
+    r->rate=rate;
     r->slew=1.0f/(rate*0.004f);
     r->master=1;
     return r->ready=1;
 }
 void rack_process(performance_rack *r,const uint32_t words[RACK_LANES],
-                  unsigned mask,unsigned mix,const float *in,float *l,float *rr,unsigned n) {
+                  unsigned mask,unsigned mix,float bpm,const float *in,float *l,float *rr,unsigned n) {
     if(n>PD_BLOCK) return; /* caller partitions at step boundaries and PD_BLOCK */
     float dry[PD_BLOCK], signal[PD_BLOCK];
     for(unsigned j=0;j<n;++j) signal[j]=dry[j]=safe(in?in[j]:0);
     if(r->ready) {
-        for(unsigned i=0;i<RACK_LANES;++i) {
+        for(unsigned i=0;i<PENDEL_LANES;++i) {
             float target=(mask&(1u<<i))?1.0f:0.0f;
             if(r->gain[i]==0 && target==0) continue;
             pd_node *node=&r->nodes[i];
@@ -51,6 +52,15 @@ void rack_process(performance_rack *r,const uint32_t words[RACK_LANES],
                 r->gain[i]=approach(r->gain[i],target,r->slew);
                 signal[j]=safe(signal[j]+((float)pd_sat16(q[j])/32768.0f-signal[j])*r->gain[i]);
             }
+        }
+        for(unsigned j=0;j<n;++j){
+            unsigned a=words[8]>>16&255u,b=words[8]>>24;
+            float gated=original_gate(&r->original,signal[j],r->rate,bpm,a,b);
+            r->gain[8]=approach(r->gain[8],(mask&256u)?1:0,r->slew);
+            signal[j]+= (gated-signal[j])*r->gain[8];
+            r->gain[9]=approach(r->gain[9],(mask&512u)?1:0,r->slew);
+            float repeated=original_repeat(&r->original,signal[j],r->rate,bpm,words[9]>>16&255u,words[9]>>24,r->gain[9]>0);
+            signal[j]=safe(signal[j]+(repeated-signal[j])*r->gain[9]);
         }
     }
     for(unsigned j=0;j<n;++j) {
