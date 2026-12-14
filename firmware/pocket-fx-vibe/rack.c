@@ -16,7 +16,9 @@ static float approach(float x,float target,float step) {
     return d>step?x+step:d< -step?x-step:target;
 }
 int rack_init(performance_rack *r,float rate) {
-    *r=(performance_rack){0};
+    /* Large history buffers live in static memory, never on the stack. */
+    unsigned char *bytes=(unsigned char *)r;
+    for(unsigned i=0;i<sizeof *r;++i)bytes[i]=0;
     if (!(rate==44100 || rate==44118 || rate==48000 || rate==88200 || rate==96000)) return 0;
     if (!pd_tables_select((uint32_t)rate)) return 0;
     pd_arena a;

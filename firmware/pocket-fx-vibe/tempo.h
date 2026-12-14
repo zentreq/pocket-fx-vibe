@@ -2,10 +2,19 @@
 #ifndef PFX_TEMPO_H
 #define PFX_TEMPO_H
 #include <stdint.h>
-enum { TEMPO_SEARCH, TEMPO_LOCK, TEMPO_HOLD };
+enum { TEMPO_SEARCH, TEMPO_PRIMARY, TEMPO_FALLBACK, TEMPO_HOLD };
+enum { INTERVAL_SEARCH, INTERVAL_LOCK, INTERVAL_HOLD };
+typedef struct {
+    float onset[512], best_score;
+    unsigned ticks, lag, best_lag, votes, weak, source;
+    float candidate, target;
+} pfx_primary;
 typedef struct {
     float rate, low, alpha, energy, prev, baseline, bpm;
     unsigned hop, count, ticks, last, intervals[5], n, at, status;
+    pfx_primary primary;
+    float target;
+    unsigned source;
 } pfx_tempo;
 void tempo_init(pfx_tempo *t,float rate);
 void tempo_feed(pfx_tempo *t,const float *in,unsigned n);
