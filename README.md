@@ -1,0 +1,26 @@
+# Pocket FX Vibe
+
+A native, open-source performance audio-effects processor built with the VIBE FM SDK, based on the public [Pendel](https://github.com/hugelton/Pendel) firmware by Leo Kuroshita (Hügelton Instruments).
+
+**Status: source audit and port planning. No runnable build yet.**
+
+## Scope
+
+- Reuse the licensed Pendel DSP engine, adapting it to the native host audio API.
+- Build an original full-size 480 × 320 interface, RGB pad controls, MIDI, host transport and parameter automation.
+- Target one native WebAssembly module for browser, plugin and hardware runtimes.
+- No FM-1 emulation, vendor firmware, hardware bootloaders or device-specific updater code.
+
+## Licensing and provenance
+
+Only verified open-source material and independently authored contributions with established redistribution rights may enter this repository. Do not copy private research, proprietary-reference-derived designs, unlicensed assets, binaries, presets or undocumented third-party code. A repository-level license alone is not sufficient evidence for mixed-origin files.
+
+The intended combined firmware license is GPL-3.0-only, as required by Pendel. Preserve original copyright notices and licenses for every component. See [source provenance](docs/SOURCE_PROVENANCE.md) and [port plan](docs/PORTING.md).
+
+## Upstream
+
+- [Pendel](https://github.com/hugelton/Pendel/tree/be86aebf74c1342734f8c9b411170b4562b82667) — DSP foundation, GPL-3.0-only.
+- [VIBE FM SDK](https://github.com/Vibe-FM-SDK/vibe-fm-sdk/tree/af3ca4e2d4ee30ed088253c0dd60cf5ebf12d324) — native platform, Apache-2.0; separately licensed assets must retain their notices.
+- [Native porting guide](https://thefirmwarehub.com/lab/docs/port-from-fm1/).
+
+Independent project; not endorsed by upstream maintainers or hardware vendors. No third-party logos are used.
