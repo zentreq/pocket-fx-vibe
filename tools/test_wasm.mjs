@@ -39,7 +39,7 @@ for(const rate of rates){
     assert.equal(get(2),6,'user sound recall');
     button(16);button(22);button(15); // RETURN, STOP, K6 grid
     // Select 64 bars from dedicated SHIFT+K6, then choose last bar with -.
-    event(6,1);button(15);event(6,0);enc(6,6);button(2);block(256,true);
+    event(6,1);button(15);event(6,0);enc(6,6);block(256,true);button(2);block(256,true);
     button(7); // bar 64
     button(2);block(256,true); // first step
     button(14);button(1); // EDIT STEP scope
@@ -50,6 +50,7 @@ for(const rate of rates){
     // Select USER 1 deterministically by walking to last entry then back 31.
     for(let i=0;i<16;++i)enc(6,32);enc(6,-31);
     block(256,true);button(1);assert(h.store.has('pat-00.v1'),'persistent pattern slot');
+    const stored=h.store.get('pat-00.v1');const sv=new DataView(stored.buffer,stored.byteOffset,stored.byteLength);assert.equal(sv.getUint32(8,true),64,'stored length 64');assert.equal(sv.getUint16(28,true),Math.min(bits+1,14),'stored lane state');
     // Restart: read both files, restore user pattern and original values.
     const z=host(rate,h.store);z.param(20,0);z.button(14);z.button(4);z.enc(6,-4);z.button(2);z.block(256,true);
     assert.equal(z.get(2),6,'persistent sound survives reinit');

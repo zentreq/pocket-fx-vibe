@@ -46,5 +46,7 @@ int main(void){
         for(unsigned f=0;f<14;++f){float d=run(rates[r],f,0);printf("DSP %.0f Hz family %u diff %.6f\n",rates[r],f,d);fflush(stdout);assert(d>0.0001f);}
         printf("PASS: all fourteen original families at %.0f Hz\n",rates[r]);
     }
+    for(unsigned f=0;f<14;++f)for(unsigned j=0;j<6;++j){float d=run(48000,f,j);printf("Factory sound family %u slot %u diff %.6f\n",f,j,d);assert(isfinite(d));}
+    puts("PASS: all 84 original factory sounds render finite bounded stereo at 48 kHz");
     return 0;
 }

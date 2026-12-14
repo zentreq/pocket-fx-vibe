@@ -344,9 +344,11 @@ static void recall_pattern(unsigned id){
     for(unsigned k=0;k<3;++k)assign[k]=staging.assign[k];
     publish();__atomic_store_n(&pending,1,__ATOMIC_RELEASE);storage_status=2;
 }
-static void length_apply(unsigned b){
-    if(!pfx_bars_valid(b)||b==sequence_bars||!queue_idle())return;
-    unsigned old=sequence_bars;if(enqueue(CMD_RESIZE,0,old,0,b)){sequence_bars=b;if(edit_bar>=b)edit_bar=b-1;}
+static int length_apply(unsigned b){
+    if(!pfx_bars_valid(b))return 0;if(b==sequence_bars)return 1;
+    if(__atomic_load_n(&pending,__ATOMIC_ACQUIRE)){storage_status=-2;return 0;}
+    unsigned old=sequence_bars;if(!enqueue(CMD_RESIZE,0,old,0,b))return 0;
+    sequence_bars=b;if(edit_bar>=b)edit_bar=b-1;return 1;
 }
 static void transport(int play){
     local_run=play;host_inhibit=!play;enqueue(CMD_CANCEL_PREVIEW,0,0,0,0);
@@ -430,10 +432,12 @@ void vibe_on_event(const vibe_event *e){
         int max=page==BANK?FACTORY_PATTERNS+31:page==SOUNDS?10:6,move=0;
         if(e->type==VIBE_EV_ENCODER&&(e->id==VE_DATA||e->id==VE_B))move=detent(&discrete_delta[2],e->value);
         if(e->type==VIBE_EV_BUTTON&&e->down){
-            if(e->id==VB_RETURN||e->id==VB_K6||e->id==VB_K5)set_page(menu_return);
+            if(e->id==VB_RETURN)set_page(menu_return);
+            else if(e->id==VB_K6){if(shift_down){menu_return=GRID;menu_index=bar_exponent(sequence_bars);set_page(LENGTH);}else set_page(GRID);}
+            else if(e->id==VB_K5){editor_return=menu_return==EDIT?editor_return:menu_return;set_page(EDIT);preview(l);}
             else if(e->id==VB_F1&&page==BANK){unsigned cat=bank_category_for(menu_index);menu_index=bank_categories[(cat+1)%BANK_CATEGORIES].first;menu_confirm=0;}
             else if(e->id==VB_F4)move=-1;else if(e->id==VB_F5)move=1;
-            else if(e->id==VB_F3){if(page==BANK)recall_pattern(menu_index);else if(page==SOUNDS)apply_sound(l,menu_index,1);else{length_apply(1u<<menu_index);set_page(menu_return);}menu_confirm=0;}
+            else if(e->id==VB_F3){if(page==BANK)recall_pattern(menu_index);else if(page==SOUNDS)apply_sound(l,menu_index,1);else if(length_apply(1u<<menu_index))set_page(menu_return);menu_confirm=0;}
             else if(e->id==VB_F2){if(page==SOUNDS)save_sound(l,menu_index);else if(page==BANK&&menu_index>=FACTORY_PATTERNS)save_pattern(menu_index-FACTORY_PATTERNS);}
         }
         if(move){menu_index=(unsigned)bound((float)((int)menu_index+move),max);menu_confirm=0;storage_status=0;}
