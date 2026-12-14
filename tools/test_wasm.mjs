@@ -55,14 +55,14 @@ for(const rate of rates){
     const z=host(rate,h.store);z.param(20,0);z.button(14);z.button(4);z.enc(6,-4);z.button(2);z.block(256,true);
     assert.equal(z.get(2),6,'persistent sound survives reinit');
     z.button(22);z.button(15); // restart at default two bars; user recall must restore 64 without manual resize
-    z.button(0);for(let i=0;i<16;++i)z.enc(6,32);z.enc(6,-31);z.block(256,true);z.button(2);z.block(256,true);z.button(16);
+    z.button(0);for(let i=0;i<16;++i)z.enc(6,32);z.enc(6,-31);z.block(256,true);z.button(24);z.block(256,true);
     assert.equal(z.get(2),Math.min(bits+1,14),'persistent pattern restores lane values');
     const dv=new DataView(z.x.memory.buffer),tp=z.x.vibe_wasm_transport();dv.setInt32(tp,1,true);dv.setInt32(tp+4,1,true);dv.setFloat32(tp+8,120,true);dv.setInt32(tp+12,4,true);dv.setInt32(tp+16,4,true);dv.setFloat64(tp+24,63*4,true);z.button(23); // explicit PLAY clears STOP inhibit
     for(let i=0;i<5;++i)z.block(256,true);assert(z.block(256,true)>0.001,'64th bar is audible after restart');
     dv.setFloat64(tp+24,0,true);for(let i=0;i<5;++i)z.block(256,true);assert.equal(z.block(256,true),0,'blank first bar remains dry');
     z.button(22);dv.setInt32(tp,0,true);dv.setInt32(tp+4,0,true);
     // Three physical triggers (without keyboard, pads or touchscreen).
-    z.button(1);z.button(0); // LIVE -> PERFORM
+    z.button(1);z.button(1); // GRID -> LIVE -> PERFORM
     z.param(0,0);z.event(6,1);z.button(0);z.event(6,0);
     z.param(0,12);z.event(6,1);z.button(1);z.event(6,0);
     z.event(0,1);z.event(1,1);for(let i=0;i<5;++i)z.block(256,true);
@@ -153,37 +153,34 @@ for(const rate of rates){
     console.log(`Quantized next-beat launch error ${((first-504000)/48).toFixed(2)} ms PASS`);
 }
 
-/* Direct multi-FX bank access from LIVE. */
+
+/* Explicit BANK button and a single DATA encoder. A and B cannot move
+   the selection inside the overlay; outside it DATA retains step editing. */
 {
     const h=host(48000);
-    h.param(20,0);h.param(18,128);h.block(256,true);
-    h.enc(5,1);h.block(256,true);h.button(2);h.block(256,true);
+    const page=()=>new TextDecoder().decode(new Uint8Array(h.x.memory.buffer,h.x.vibe_wasm_link()+4,20)).split('\0')[0];
+    h.param(20,0);h.param(18,128);h.block(256,true);h.draw();
+    const before=h.get(6);
+    h.enc(5,1);h.enc(6,1);h.button(24);assert.equal(page(),'LIVE','no implicit bank opening');
+    h.button(0);assert.equal(page(),'PRESET','F1 BANK opens overlay in LIVE');
+    h.enc(6,1);h.enc(4,20);h.enc(5,20);h.button(16);h.block(256,true);
+    assert.equal(h.get(6),before,'RETURN leaves prior pattern unchanged');
+    h.button(0);h.enc(6,1);h.enc(4,20);h.enc(5,20);h.button(24);h.block(256,true);
+    assert.equal(page(),'LIVE','DATA click closes overlay');
     assert.equal(h.get(23),6,'GLITCH recipe loads LOOP state');
     assert.equal(h.get(2),6,'GLITCH recipe loads CRUSH state');
     assert.equal(h.get(6),250,'GLITCH recipe loads FILTER state');
-    h.button(2);h.block(256,true);h.button(23);
-    let diff=0;for(let i=0;i<750;++i)diff+=h.block(256,true);
-    assert(diff>0.1,'multi-lane recipe processes audio');
-    h.event(6,1);h.button(14);h.event(6,0);h.block(256,true);
-    h.enc(4,1);h.block(256,true);h.button(2);h.block(256,true);
-    assert.notEqual(h.get(6),250,'group change recalls different settings');
-    console.log('Direct B pattern browser, multi-lane recall, group navigation and running playback PASS');
-}
-
-/* DATA push and ENTER commit; RETURN cancels without changing the preset. */
-{
-    const h=host(48000);
-    h.param(20,0);h.block(256,true);
-    const before=h.get(6);
-    h.enc(6,1);h.enc(6,1);h.button(16);h.block(256,true);
-    assert.equal(h.get(6),before,'RETURN leaves prior pattern unchanged');
-    h.enc(6,1);h.button(24);h.block(256,true);
-    assert.equal(h.get(6),250,'DATA click loads GLITCH GRID');
     h.button(23);let diff=0;for(let i=0;i<750;++i)diff+=h.block(256,true);
     assert(diff>0.1,'DATA confirmed pattern plays');
-    h.button(24);h.enc(6,19);h.button(9);h.block(256,true);
+    h.button(0);h.enc(6,19);h.button(9);h.block(256,true);
     assert.equal(h.get(6),273,'DATA crosses group boundary and ENTER confirms RATCHET ROLL');
-    const selected=h.get(6);h.enc(6,1);h.block(256,true);assert.equal(h.get(6),selected,'browse does not change loaded preset');h.button(16);
-    h.button(15);h.enc(6,1);h.button(24);h.block(256,true);assert.equal(h.get(6),selected,'GRID DATA still edits steps');
-    console.log('Preset overlay single DATA browse/click, cross-group navigation, ENTER, RETURN and GRID editing PASS');
+    h.button(0);h.button(3);h.button(2);h.block(256,true);
+    assert.equal(h.get(6),250,'CAT- then F3 LOAD confirms GLITCH GRID and closes');
+    assert.equal(page(),'LIVE');
+    h.button(15);h.enc(6,1);h.button(24);h.block(256,true);
+    assert.equal(page(),'PATTERN','GRID DATA still edits steps');
+    h.button(0);h.enc(6,19);h.button(24);h.block(256,true);
+    assert.equal(page(),'PATTERN','GRID BANK returns to GRID');
+    assert.equal(h.get(6),273);
+    console.log('Explicit BANK, DATA-only selection, group jumps, cancel, LIVE/GRID and playback PASS');
 }

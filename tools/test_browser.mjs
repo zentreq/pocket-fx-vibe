@@ -88,7 +88,15 @@ try{
     assert(controller.rgb[0]!==controller.rgb[1]&&controller.rgb[0]===controller.rgb[2]);assert(controller.sysex>=3);
     for(const id of [23,22])assert(controller.events.some(e=>e.type===3&&e.id===id&&e.down===1));
     console.log('SDK controller translation and Launchpad LED SysEx (mock ports) PASS',JSON.stringify({levels:controller.levels,sysex:controller.sysex}));
+    const bank=await page.evaluate(async()=>{
+        h.button(0);h.enc(6,1);h.enc(4,20);h.enc(5,20);h.button(24);await h.delay(150);
+        const pv=(await h.frame()).pv;return [pv[23],pv[2],pv[6]];
+    });
+    assert.deepEqual(bank,[6,6,250],'actual worklet BANK + DATA recall');
+    console.log('Actual SDK single-encoder BANK recall PASS');
     const stored=await page.evaluate(async()=>{
+        // Restore INIT before the independent storage fixture.
+        h.button(0);h.enc(6,-1);h.button(24);await h.delay(100);
         // LEVEL gain mode produces an unambiguous silence test on the real worklet.
         h.param(0,8);h.param(21,6);h.param(22,0);h.button(14);h.button(2);await h.delay(400);let wet=h.rms();
         h.button(4);h.enc(6,6);h.button(1);await h.delay(200);
@@ -103,7 +111,7 @@ try{
     const restored=await page.evaluate(async()=>{
         h.param(20,0);h.param(0,8);h.button(14);h.button(4);h.enc(6,-4);h.button(2);await h.delay(200);
         const sound=(await h.frame()).pv;h.button(22);h.button(15);h.button(0);
-        for(let i=0;i<16;++i)h.enc(6,32);h.enc(6,-31);await h.delay(200);h.button(2);await h.delay(200);h.button(16);
+        for(let i=0;i<16;++i)h.enc(6,32);h.enc(6,-31);await h.delay(200);h.button(24);await h.delay(200);
         const pattern=(await h.frame()).pv;const led=(await h.led()).pad0;
         return {sound:[sound[21],sound[22]],pattern:[pattern[21],pattern[22]],led,errors:h.errors};
     });
