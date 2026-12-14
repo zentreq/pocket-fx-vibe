@@ -1,6 +1,6 @@
 # Source provenance
 
-Audit date: 2026-12-14. This is a candidate-source register, not a declaration that all dependencies have been cleared. No third-party source code has been imported.
+Audit date: 2026-12-14. This is a candidate-source register, not a declaration that all dependencies have been cleared. The narrow imported Pendel subset below is licensed and pinned; no private overlay or OberVave code is imported.
 
 | Candidate | Pin | License evidence | Scope / status |
 |---|---|---|---|
@@ -40,3 +40,25 @@ For each imported file, record repository, immutable commit, original path, blob
 ## Release gate
 
 Include complete corresponding source, build instructions, dependency pins, full license texts, notices, and a reproducible build recipe with every public binary. No public binary until source audit and build/test gates pass.
+
+## First native subset (2026-12-14)
+
+The following exact public Pendel blobs are imported unchanged under vendor/pendel/; each has the original GPL-3.0-only notice and copyright. Includes close within this subset except generated pd_tables.h. The generator is GPL-3.0-only, uses Python's math library and formulas rather than external data, and upstream credits document algorithm references. The port will generate its own rate-specific tables from this unchanged generator.
+
+| Original path | Git blob SHA |
+|---|---|
+| src/dsp/pd_core.c | b7b85bc446b1457799ee127ded3d8461295a2225 |
+| src/dsp/pd_dsp.h | e6628b959f17312f1d0df7a3080e4e1496a3a438 |
+| src/dsp/pd_effects.c | b808572947d9720d979591aa29bf7fc70902765a |
+| src/dsp/pd_effects.h | 6caafefd2ea947bdae862b8d6fd76cf8c7fff0b8 |
+| src/dsp/pd_modules.c | 0a6d32f2b0c4953c552b35f1f904dd976604f1bc |
+| src/dsp/pd_modules.h | 6362473cc56960ae8f401753d8ad367d57cf97de |
+| src/dsp/pd_osc.c | 12e732be63670ba80bdef0e07cb8db4b8b4bcd95 |
+| src/dsp/pd_osc.h | ac9a91fe6f5f79a4f606c2b3b1c093f43a7544bb |
+| tools/gen_tables.py | 8d45e53430034f8149ddbfc42be3df49f8227408 |
+
+Original [CREDITS.md](https://github.com/hugelton/Pendel/blob/be86aebf74c1342734f8c9b411170b4562b82667/CREDITS.md) retained. No upstream hardware/UI/assets or presets imported. Other screened files above remain candidates only.
+
+The pinned SDK's **sdk/NOTICE**, **sdk/LICENSE-FONTS** and **sdk/src/vibe_font.c** agree on Roboto Condensed and Archivo (OFL-1.1); the root NOTICE is stale about the font. The actual SDK subdirectory notices are preserved under licenses/. Only the SDK and its open-source build/check tooling are needed, not the emulator or proprietary host.
+
+[OberVave reference fork](https://github.com/zentreq/obervave/tree/9310ae5f19d1354a438600921638cc07ce69db80) (upstream zvenson/obervave, GPL-3.0 declared by GitHub); native implementation reference is the pinned SDK porting guide and GPL OberVave source in firmwares/obervave-src. Architecture only, no copied source, assets or presets. No changes or communications to upstream.
