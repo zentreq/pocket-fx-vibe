@@ -1,7 +1,7 @@
 {
   "name": "Pocket FX",
-  "version": "0.6.1-dev",
+  "version": "0.7.0-dev",
   "author": "zentreq",
-  "description": "Expanded effect families and native pattern/sound banks.",
+  "description": "Pocket FX native full-control stereo performance sequencer with authored pattern and sound banks.",
   "license": "GPL-3.0-only"
 }
