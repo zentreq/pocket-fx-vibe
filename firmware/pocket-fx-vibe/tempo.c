@@ -28,13 +28,13 @@ static void onset(pfx_tempo *t){
             if(best>=4){
                 float bpm=60*t->rate/(float)t->hop*(float)best/(float)sum;
                 t->bpm=t->status==INTERVAL_LOCK?0.8f*t->bpm+0.2f*bpm:bpm;
-                t->status=INTERVAL_LOCK;
+                t->status=INTERVAL_LOCK;t->lock_tick=t->ticks;
             }
         }
     }else if(t->last){t->n=t->at=0;}
     t->last=t->ticks;
 }
-/* Compact, causal autocorrelation of a separate onset envelope. Scan three
+/* Compact, causal autocorrelation of the onset feature history. Scan three
  * lags per hop to amortize bounded work across the audio callback.
  * Correlation is squared (threshold 0.35^2), and strong onsets must concentrate
  * near a common grid. This is a quality gate, not calibrated confidence. */
@@ -75,18 +75,21 @@ static int grid_ok(const pfx_primary *p,unsigned lag){
     }
     return best>=0.75f*attacks;
 }
-static void select_target(pfx_tempo *t,int credible,float bpm){
+void tempo_observe(pfx_tempo *t,int credible,float bpm){
     pfx_primary *p=&t->primary;
-    if(credible){
+    if(p->observed&&p->last_observation==t->ticks)return;
+    p->observed=1;p->last_observation=t->ticks;
+    int accepted=0;
+    if(credible&&bpm>=50&&bpm<=200){
         float delta=absf(bpm-p->candidate);
         if(!p->votes||delta>p->candidate*0.01f){p->candidate=bpm;p->votes=1;}
         else{p->candidate=0.75f*p->candidate+0.25f*bpm;if(p->votes<6)++p->votes;}
         unsigned need=p->target>0&&absf(p->candidate-p->target)>p->target*0.04f?6:3;
-        if(p->votes>=need){p->target=p->candidate;p->source=TEMPO_PRIMARY;p->weak=0;}
-        else if(p->source==TEMPO_PRIMARY){++p->weak;p->source=TEMPO_HOLD;}
-    }else{p->votes=0;if(p->weak<1000)++p->weak;if(p->target>0)p->source=TEMPO_HOLD;}
-    if(p->source!=TEMPO_PRIMARY){
-        if(p->weak>=4&&t->status==INTERVAL_LOCK&&t->ticks-t->last<100){
+        if(p->votes>=need){p->target=p->candidate;p->source=TEMPO_PRIMARY;p->weak=0;accepted=1;}
+    }else p->votes=0;
+    if(!accepted){
+        if(p->weak<1000)++p->weak;
+        if(p->weak>=4&&t->status==INTERVAL_LOCK&&t->ticks-t->lock_tick<=100){
             p->source=TEMPO_FALLBACK;p->target=t->bpm;
         }else if(p->target>0)p->source=TEMPO_HOLD;
         else p->source=TEMPO_SEARCH;
@@ -105,7 +108,7 @@ static void primary_hop(pfx_tempo *t,float feature){
         if(++p->lag>100){
             unsigned lag=p->best_lag;
             int credible=lag&&p->best_score>=0.1225f&&grid_ok(p,lag);
-            select_target(t,credible,lag?60*t->rate/(t->hop*(float)lag):0);
+            tempo_observe(t,credible,lag?60*t->rate/(t->hop*(float)lag):0);
             p->lag=34;p->best_score=0;p->best_lag=0;
             break;
         }
@@ -116,7 +119,8 @@ void tempo_feed(pfx_tempo *t,const float *in,unsigned n){
         float x=in?in[i]:0;
         union {float f;uint32_t u;} bits={.f=x};
         if((bits.u&0x7f800000u)==0x7f800000u)x=0;
-        if(x>1)x=1;if(x< -1)x=-1;
+        if(x>1)x=1;
+        if(x< -1)x=-1;
         t->low+=t->alpha*(x-t->low);
         t->energy+=absf(t->low)+0.12f*absf(x);
         if(++t->count<t->hop)continue;
@@ -126,7 +130,7 @@ void tempo_feed(pfx_tempo *t,const float *in,unsigned n){
         t->baseline=0.96f*t->baseline+0.04f*(rise>0?rise:0);
         primary_hop(t,rise>0?rise:0);
         t->prev=e;t->energy=0;t->count=0;++t->ticks;
-        if(t->status==INTERVAL_LOCK&&t->ticks-t->last>200)t->status=INTERVAL_HOLD;
+        if(t->status==INTERVAL_LOCK&&t->ticks-t->lock_tick>200)t->status=INTERVAL_HOLD;
         if(t->ticks-t->last>500){t->status=INTERVAL_SEARCH;t->n=t->at=0;t->last=0;t->bpm=0;}
     }
 }

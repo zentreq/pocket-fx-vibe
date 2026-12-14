@@ -21,7 +21,30 @@ static void feed(pfx_tempo *t,float rate,float bpm,unsigned seconds,int kind){
         tempo_feed(t,block,n);off+=n;
     }
 }
+static void observation(pfx_tempo *t,int good,float bpm,int fresh){
+    t->ticks+=23;
+    if(fresh){t->status=INTERVAL_LOCK;t->lock_tick=t->ticks;t->bpm=121;}
+    tempo_observe(t,good,bpm);
+}
+static void test_selector(void){
+    pfx_tempo t;tempo_init(&t,48000);
+    observation(&t,1,120,0);
+    for(int i=0;i<8;++i)tempo_observe(&t,1,120);
+    assert(t.source==TEMPO_SEARCH&&t.primary.votes==1);
+    observation(&t,1,120,0);observation(&t,1,120,0);
+    assert(t.source==TEMPO_PRIMARY);
+    for(int i=0;i<3;++i){observation(&t,0,0,1);assert(t.source==TEMPO_HOLD);}
+    observation(&t,0,0,1);assert(t.source==TEMPO_FALLBACK&&t.target==121);
+    for(int i=0;i<2;++i){observation(&t,1,120,1);assert(t.source==TEMPO_FALLBACK);}
+    observation(&t,1,120,1);assert(t.source==TEMPO_PRIMARY);
+    for(int i=0;i<5;++i){observation(&t,1,145,0);assert(t.source!=TEMPO_PRIMARY);}
+    observation(&t,1,145,0);assert(t.source==TEMPO_PRIMARY&&t.target==145);
+    for(int i=0;i<6;++i)observation(&t,0,0,0);
+    assert(t.source==TEMPO_HOLD&&t.target==145);
+    puts("Primary selector fresh/duplicate votes, grace, fallback, recovery, challenger and stale hold PASS");
+}
 int main(void){
+    test_selector();
     static pfx_tempo t;
     const unsigned rates[]={44100,44118,48000,88200,96000};
     const float bpms[]={90,120,150};
@@ -30,7 +53,7 @@ int main(void){
             tempo_init(&t,(float)rates[r]);
             feed(&t,(float)rates[r],bpms[b],9,0);
             printf("tempo %u Hz %.0f BPM: %.2f source %u\n",rates[r],bpms[b],t.target,t.source);fflush(stdout);
-            assert(t.source==TEMPO_PRIMARY||t.source==TEMPO_FALLBACK);
+            assert(t.source==TEMPO_PRIMARY);
             assert(fabsf(t.target-bpms[b])<4);
             feed(&t,(float)rates[r],bpms[b],7,3);
             assert(t.source==TEMPO_HOLD);
