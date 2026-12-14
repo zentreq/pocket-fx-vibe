@@ -13,7 +13,7 @@ for(const rate of rates){
   }}).exports;
   x.vibe_wasm_init(rate);
   assert(requests.includes(2));assert.equal(x.vibe_wasm_flows(),2);
-  assert.equal(x.vibe_wasm_param_count(),26);
+  assert.equal(x.vibe_wasm_param_count(),44);
   let sample=0;
   function block(n,input=true){
     const io=new Float32Array(x.memory.buffer,x.vibe_wasm_io(),1024);
@@ -42,7 +42,7 @@ for(const rate of rates){
   x.vibe_wasm_param_set(4,30);x.vibe_wasm_param_set(5,25); // host echo
   for(let i=0;i<4;++i)block(256);assert(block(128)>0.001,'stopped B audition audible');
   enc(5,1);assert.equal(x.vibe_wasm_param_value(4),80,'B selects HARD after equal-value echoes');
-  enc(5,1);assert.equal(x.vibe_wasm_param_value(4),before+1,'B restores USER');
+  enc(5,1);assert.equal(x.vibe_wasm_param_value(4),30,'B selects PULSE');
   enc(4,-1);assert.equal(x.vibe_wasm_param_value(0),0);
   for(let i=0;i<4;++i)block(256);assert.equal(block(128),0,'lane change cancels preview');
   enc(3,1);assert.equal(x.vibe_wasm_param_value(18),121,'4 adjusts BPM');
@@ -56,6 +56,13 @@ for(const rate of rates){
     pad(fx,0);for(let i=0;i<4;++i)block(256);
     assert.equal(block(127),0,'release returns dry');
   }
+  for(let fx=10;fx<19;++fx){
+    x.vibe_wasm_param_set(0,fx);x.vibe_wasm_param_set(26+2*(fx-10),65);x.vibe_wasm_param_set(27+2*(fx-10),70);
+    button(2);let sum=0;for(let i=0;i<Math.ceil(rate/256);++i)sum+=block(256);
+    assert(sum>0.005,`new family ${fx} affects audio`);
+    button(2);for(let i=0;i<4;++i)block(256);assert.equal(block(128),0);
+  }
+  x.vibe_wasm_param_set(0,0);
   // Multiple lanes held at once. Master bypass independent of lane masks.
   pad(0,1);pad(1,1);for(let i=0;i<4;++i)block(256);
   assert(block(128)>0.001);
@@ -194,8 +201,20 @@ for(const rate of rates){
   assert.equal(z.vibe_wasm_param_value(18),120);
   zb(17);zb(22);for(let i=0;i<4;++i)zblock(256);
   assert.equal(zblock(128),0,'STOP remains global in help');
+  // A fresh instance exercises real bank menus using physical controls.
+  const k=new WebAssembly.Instance(mod,{env:{vibe_host_request:()=>{},vibe_host_log:()=>{},vibe_host_store:()=>-1}}).exports;
+  k.vibe_wasm_init(rate);const kb=id=>k.vibe_wasm_event(3,id,1,0,0);
+  kb(0);kb(0);kb(4);kb(2);kb(16); // GRID, BANK, NEXT, APPLY, RETURN
+  kb(23);let diff=0;
+  for(let j=0;j<Math.ceil(rate/256);++j){
+    const io=new Float32Array(k.memory.buffer,k.vibe_wasm_io(),1024);
+    for(let i=0;i<256;++i)io[i]=0.35*Math.sin(2*Math.PI*441*(j*256+i)/rate);
+    k.vibe_wasm_audio(256,1);for(let i=0;i<256;++i)diff+=Math.abs(io[256+i]-io[i]);
+  }
+  assert(diff>1,'factory pattern loaded audible scheduled effects');
+  kb(22);
   const ptr=x.vibe_wasm_draw();
   assert(new Uint16Array(x.memory.buffer,ptr,480*320).some(v=>v!==0));
   button(4);x.vibe_wasm_draw();button(17);x.vibe_wasm_draw();button(16);x.vibe_wasm_draw();
-  console.log(`WASM ${rate} Hz: ten live lanes, overlap, stereo bypass, variable blocks, transport, MIDI, overdub and host seek/stop PASS`);
+  console.log(`WASM ${rate} Hz: nineteen effect lanes, pattern bank, overlap, stereo bypass, variable blocks, transport, MIDI, overdub and host seek/stop PASS`);
 }

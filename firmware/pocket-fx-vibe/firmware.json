@@ -1,7 +1,7 @@
 {
   "name": "Pocket FX",
-  "version": "0.5.3-dev",
+  "version": "0.6.0-dev",
   "author": "zentreq",
-  "description": "VIBE Box controls, stereo FX, input recovery and multiband tempo tracking.",
+  "description": "Expanded effect families and native pattern/sound banks.",
   "license": "GPL-3.0-only"
 }
