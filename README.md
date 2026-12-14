@@ -2,7 +2,7 @@
 
 A native, open-source performance audio-effects processor built with the VIBE FM SDK, based on the public [Pendel](https://github.com/hugelton/Pendel) firmware by Leo Kuroshita (Hügelton Instruments).
 
-**Status: 0.7.0-dev — full original preset data, 116 core parameter domains, independent stereo DSP, 64-bar automation, persistent user banks and Box performance. Host and native WASM CI passed; browser and hardware retest pending.**
+**Status: 0.7.1-dev — full original preset data, 116 core parameter domains, independent stereo DSP, 64-bar automation, persistent user banks and Box performance. Full-library offline qualification and five-rate native WASM CI passed; browser and hardware retest pending.**
 
 [Download verified 0.7.0-dev development artifact](https://github.com/zentreq/pocket-fx-vibe/actions/runs/49397205038/artifacts/16810577773) (GitHub login may be required). Extract the outer ZIP; install the inner pocket-fx-vibe.zip into the VIBE plugin, or use the WASM with the native browser host. Start with low monitoring volume. All effects are inactive at startup; dry input should pass immediately.
 
@@ -42,3 +42,7 @@ See [parity audit](docs/PARITY.md) for what has actually been ported versus inde
 0.7.0 changes the native parameter schema; do not assume automation compatibility with earlier development builds. See [parity audit](docs/PARITY.md) and [Box controls](docs/CONTROLS.md).
 
 [Verified 0.7.0-dev artifact](https://github.com/zentreq/pocket-fx-vibe/actions/runs/49397205038/artifacts/16810577773) · [CI 49397205038](https://github.com/zentreq/pocket-fx-vibe/actions/runs/49397205038)
+
+### 0.7.1 verified development candidate
+
+[Download 0.7.1-dev artifact](https://github.com/zentreq/pocket-fx-vibe/actions/runs/49402200398/artifacts/16811214940) · [CI](https://github.com/zentreq/pocket-fx-vibe/actions/runs/49402200398) · [Qualification report](docs/QUALIFICATION-0.7.1.md). Full original library sweep: 440 patterns (INIT dry), 84 sounds, 116 parameter endpoint checks; zero full-scale clipped samples in the repeated music fixture. Saved user lengths restored automatically, VINYL SLOPE corrected, raw MIDI recording regression passed. Hardware/browser retest required.
