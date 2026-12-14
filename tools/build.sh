@@ -24,6 +24,7 @@ python3 tools/gen_native_tables.py "$DIR"
 sh "$SDK/tools/build.sh" "$DIR"
 node "$SDK/tools/vibe-check.mjs" "$SDK/build/pocket-fx-vibe.wasm" --manifest "$DIR/firmware.json"
 node tools/test_wasm.mjs "$SDK/build/pocket-fx-vibe.wasm"
+mkdir -p "$ROOT/build/ui"
 node "$SDK/tools/wasmtest.mjs" "$SDK/build/pocket-fx-vibe.wasm" "$ROOT/tests/ui-preview.json" "$ROOT/build/ui" 48000
 mkdir -p dist
 cp "$ROOT/build/ui/"*.png dist/

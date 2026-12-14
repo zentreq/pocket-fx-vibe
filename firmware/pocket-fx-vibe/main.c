@@ -236,14 +236,15 @@ void vibe_on_draw(uint16_t *fb){
         float av=vibe_param_get(p),bv=vibe_param_get(p+1);
         dial(9,210,VE_1,params[p].name,vg_ftoa(av,0,a),bound(av,100)/100,color);
         dial(126,210,VE_2,params[p+1].name,vg_ftoa(bv,0,b),bound(bv,100)/100,color);
+        dial(243,210,VE_3,"Master wet",vg_ftoa(mix,0,c),bound(mix,100)/100,color);
         dial(360,210,VE_4,"Lane",labels[fx],(float)fx/7,color);
     }else{
         dial(9,210,VE_1,"Lane",labels[fx],(float)fx/7,color);
         dial(126,210,VE_2,"Step",vg_itoa(cursor+1,b),(float)cursor/15,color);
+        dial(243,210,VE_3,"Master wet",vg_ftoa(mix,0,c),bound(mix,100)/100,color);
         float bpm=vibe_param_get(P_TEMPO);
         dial(360,210,VE_4,"Tempo",vg_ftoa(bpm,0,d),bound(bpm-40,200)/200,color);
     }
-    dial(243,210,VE_3,"Master wet",vg_ftoa(mix,0,c),bound(mix,100)/100,color);
     const char *soft[6]={"GRID","LIVE",page==LIVE?"LATCH":"STEP",(v&16)?"STOP":"PLAY","EDIT","INPUT"};
     for(int i=0;i<6;++i){
         int x=i*80;int active=(i==0&&page==GRID)||(i==1&&page==LIVE)||(i==4&&page==EDIT)||(i==3&&(v&16));
