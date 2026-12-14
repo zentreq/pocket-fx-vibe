@@ -177,7 +177,7 @@ static const int16_t parameter_id[PFX_LANES][9]={
 };
 static const char *const extras_sounds[]={"BASE","SOFT","HARD","PULSE","DEEP","ALT","USER 1","USER 2","USER 3","USER 4","INIT","EDITED"};
 static const char *const help_rows[]={
-"A / B","Lane / pattern bank; B sound in FX EDIT","DATA","Step or menu item",
+"A / B","Lane / pattern bank; B sound in FX EDIT","DATA","Turn/click presets LIVE; steps in GRID/EDIT",
 "1-4","FX banks; elsewhere 1/2, wet, BPM","K6 / SHIFT K6","Grid / length 1-64 bars",
 "GRID F1","Pattern bank","LIVE F1","Three-trigger performance",
 "LIVE F3 / F4","Hold paint / erase","LIVE F5","Latch selected FX",
@@ -190,7 +190,7 @@ static const char *const help_rows[]={
 "SHIFT K1","Start bar 1 on confident 4-beat accent","K4 / K5","Bypass / FX editor",
 "F6 / SHIFT F6","Retry input / quiet output test tone",
 "SHIFT K5","Pattern bank from any page",
-"BANK A / B","Group / preset; DATA click loads and closes","RETURN","Close menu or return to performance"
+"BANK DATA","Turn preset, click load; SHIFT turn group","RETURN","Close menu or return to performance"
 };
 static performance_rack extras_l,extras_r;
 static pfx_full_dsp full;
@@ -438,8 +438,8 @@ void vibe_on_event(const vibe_event *e){
     }
     if(page==BANK||page==SOUNDS||page==LENGTH){
         int max=page==BANK?FACTORY_PATTERNS+31:page==SOUNDS?10:6,move=0;
-        if(e->type==VIBE_EV_ENCODER&&(e->id==VE_DATA||e->id==VE_B))move=detent(&discrete_delta[2],e->value);
-        if(page==BANK&&e->type==VIBE_EV_ENCODER&&e->id==VE_A){int n=detent(&discrete_delta[0],e->value);if(n){int cat=(int)bank_category_for(menu_index)+n;while(cat<0)cat+=BANK_CATEGORIES;menu_index=bank_categories[(unsigned)cat%BANK_CATEGORIES].first;menu_confirm=0;storage_status=0;}}
+        if(e->type==VIBE_EV_ENCODER&&(e->id==VE_B||(e->id==VE_DATA&&!(page==BANK&&shift_down))))move=detent(&discrete_delta[2],e->value);
+        if(page==BANK&&e->type==VIBE_EV_ENCODER&&(e->id==VE_A||(e->id==VE_DATA&&shift_down))){int n=detent(&discrete_delta[0],e->value);if(n){int cat=(int)bank_category_for(menu_index)+n;while(cat<0)cat+=BANK_CATEGORIES;menu_index=bank_categories[(unsigned)cat%BANK_CATEGORIES].first;menu_confirm=0;storage_status=0;}}
         if(e->type==VIBE_EV_BUTTON&&e->down){
             if(e->id==VB_RETURN)set_page(menu_return);
             else if(e->id==VB_K6){if(shift_down){menu_return=GRID;menu_index=bar_exponent(sequence_bars);set_page(LENGTH);}else set_page(GRID);}
@@ -456,7 +456,7 @@ void vibe_on_event(const vibe_event *e){
     if(e->type==VIBE_EV_ENCODER){
         if(e->id==VE_A){unsigned next=(unsigned)bound((float)((int)l+detent(&discrete_delta[0],e->value)),PFX_LANES-1);if(next!=l){audition=0;knob_bank=0;enqueue(CMD_CANCEL_PREVIEW,0,0,0,0);vibe_param_set(P_LANE,next);}}
         else if(e->id==VE_B){int n=detent(&discrete_delta[1],e->value);if(page==EDIT)choose_sound(l,n);else if(n){open_bank(page);if(pattern_id)menu_index=(unsigned)bound((float)((int)menu_index+n),FACTORY_PATTERNS+31);}}
-        else if(e->id==VE_DATA)selected_step=(unsigned)bound((float)((int)selected_step+detent(&discrete_delta[2],e->value)),15);
+        else if(e->id==VE_DATA){int n=detent(&discrete_delta[2],e->value);if(n&&(page==LIVE||page==PERFORM||shift_down)){open_bank(page);if(shift_down){int cat=(int)bank_category_for(menu_index)+n;while(cat<0)cat+=BANK_CATEGORIES;menu_index=bank_categories[(unsigned)cat%BANK_CATEGORIES].first;}else if(pattern_id||n<0)menu_index=(unsigned)bound((float)((int)menu_index+n),FACTORY_PATTERNS+31);}else if(n)selected_step=(unsigned)bound((float)((int)selected_step+n),15);}
         else if(e->id>=VE_1&&e->id<=VE_4){
             unsigned k=e->id-VE_1;
             if(page==EDIT)tweak(l,editor_knob(l,k),detent(&knob_delta[k],e->value));
@@ -471,6 +471,7 @@ void vibe_on_event(const vibe_event *e){
         if(e->id==VB_K6){if(shift_down){menu_return=page;menu_index=bar_exponent(sequence_bars);set_page(LENGTH);}else set_page(GRID);}
         else if(e->id==VB_K5){if(shift_down)open_bank(page);else{if(page!=EDIT)editor_return=page;set_page(EDIT);preview(l);}}
         else if(e->id==VB_RETURN){set_page(page==EDIT?editor_return:LIVE);}
+        else if((e->id==VB_DATA_PUSH||e->id==VB_ENTER)&&(page==LIVE||page==PERFORM||shift_down))open_bank(page);
         else if(e->id==VB_OCT_DOWN||e->id==VB_OCT_UP){
             int d=e->id==VB_OCT_UP?1:-1;if(shift_down||sequence_bars==1)enqueue(d>0?CMD_ROTATE_RIGHT:CMD_ROTATE_LEFT,l,edit_bar,0,0);else edit_bar=(edit_bar+sequence_bars+d)%sequence_bars;
         }else if(e->id==VB_LEFT){if(selected_step)--selected_step;}else if(e->id==VB_RIGHT){if(selected_step<15)++selected_step;}
@@ -484,7 +485,7 @@ void vibe_on_event(const vibe_event *e){
             if(e->id==VB_F1)set_page(PERFORM);else if(e->id==VB_F2)set_page(GRID);
             else if(e->id==VB_F3){paint_mask=1u<<l;if(!erase_mask)enqueue(CMD_PAINT,l,0,0,default_pair(l));}
             else if(e->id==VB_F4){erase_mask=1u<<l;if(!paint_mask)enqueue(CMD_ERASE,l,0,0,0);}
-            else if(e->id==VB_F5||e->id==VB_DATA_PUSH){latched^=1u<<l;if(recording&&(latched&(1u<<l)))enqueue(CMD_TAP,l,0,0,default_pair(l));}
+            else if(e->id==VB_F5){latched^=1u<<l;if(recording&&(latched&(1u<<l)))enqueue(CMD_TAP,l,0,0,default_pair(l));}
         }else if(page==PERFORM){
             if(e->id>=VB_F1&&e->id<=VB_F3){unsigned k=e->id-VB_F1;last_trigger=k;if(shift_down){assign[k]=l;pattern_dirty=1;}else{trigger_lane[k]=assign[k];trigger_down|=1u<<k;if(recording)enqueue(CMD_TAP,assign[k],0,0,default_pair(assign[k]));}}
             else if(e->id==VB_F4){assign[last_trigger]=l;pattern_dirty=1;}else if(e->id==VB_F5)set_page(LIVE);
@@ -682,11 +683,11 @@ static void draw_preset_overlay(uint32_t color){
     if(menu_index>=FACTORY_PATTERNS&&!(saved_valid&(1u<<(menu_index-FACTORY_PATTERNS))))vg_text("EMPTY",367,115,VG_SMALL,0xe6a45e,0);
     if(menu_index+1<upper)vg_text(pattern_name(menu_index+1,name),66,140,VG_SMALL,0x9caab5,0);
     vg_text(storage_status<0?storage_message():storage_status==2?"APPLIED - CLICK DATA TO CLOSE":"CLICK DATA / ENTER TO LOAD",54,162,VG_SMALL,color,0);
-    vg_text("A GROUP  B/DATA BROWSE  RETURN CANCEL",54,179,VG_SMALL,0xc0c9d1,0);
+    vg_text("SHIFT+DATA GROUP   RETURN CANCEL",54,179,VG_SMALL,0xc0c9d1,0);
     vibe_link_page("PRESET");
     vibe_link_encoder(VE_A,"Group",cat->name);
     vibe_link_encoder(VE_B,"Preset",pattern_name(menu_index,name));
-    vibe_link_encoder(VE_DATA,"Select / click",pattern_name(menu_index,name));
+    vibe_link_encoder(VE_DATA,"Browse / click",pattern_name(menu_index,name));
     vibe_led_ring(VE_A,(float)bank_category_for(menu_index)/(BANK_CATEGORIES-1),0);
     vibe_led_ring(VE_B,cat->count>1?(float)(menu_index-lower)/(cat->count-1):0,0);
     vibe_led_ring(VE_DATA,cat->count>1?(float)(menu_index-lower)/(cat->count-1):0,0);
@@ -751,8 +752,8 @@ void vibe_on_draw(uint16_t *fb){
         dial(126,218,VE_2,pfx_knobs[l][1].name,fmt_value(l,1,bv,b),(float)bv/pfx_knobs[l][1].max,color);
         dial(243,218,VE_3,"Master wet",vg_ftoa(mix,0,c),mix/100,color);dial(360,218,VE_4,"BPM",vg_ftoa(effective,1,d),bound(effective-40,200)/200,color);
     }
-    vibe_link_encoder(VE_A,"Lane",labels[l]);char pn[12];vibe_link_encoder(VE_B,view==EDIT?"Sound":"Preset",view==EDIT?sound_name(l,sound_slot[l]):pattern_name(pattern_id,pn));char stepstr[12];vibe_link_encoder(VE_DATA,"Step",vg_itoa(selected_step+1,stepstr));
-    vibe_led_ring(VE_A,(float)l/(PFX_LANES-1),0);vibe_led_ring(VE_B,view==EDIT?(float)sound_slot[l]/11:(float)pattern_id/(FACTORY_PATTERNS+31),0);vibe_led_ring(VE_DATA,selected_step/15.0f,0);
+    vibe_link_encoder(VE_A,"Lane",labels[l]);char pn[12];vibe_link_encoder(VE_B,view==EDIT?"Sound":"Preset",view==EDIT?sound_name(l,sound_slot[l]):pattern_name(pattern_id,pn));char stepstr[12];vibe_link_encoder(VE_DATA,(view==LIVE||view==PERFORM)?"Preset / click":"Step",(view==LIVE||view==PERFORM)?pattern_name(pattern_id,pn):vg_itoa(selected_step+1,stepstr));
+    vibe_led_ring(VE_A,(float)l/(PFX_LANES-1),0);vibe_led_ring(VE_B,view==EDIT?(float)sound_slot[l]/11:(float)pattern_id/(FACTORY_PATTERNS+31),0);vibe_led_ring(VE_DATA,(view==LIVE||view==PERFORM)?(float)pattern_id/(FACTORY_PATTERNS+31):selected_step/15.0f,0);
     if(page==BANK)draw_preset_overlay(color);
     soft_draw(0xf2f2f2);lights();
 }

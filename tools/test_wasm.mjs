@@ -175,14 +175,15 @@ for(const rate of rates){
     const h=host(48000);
     h.param(20,0);h.block(256,true);
     const before=h.get(6);
-    h.enc(5,1);h.enc(6,1);h.button(16);h.block(256,true);
+    h.enc(6,1);h.enc(6,1);h.button(16);h.block(256,true);
     assert.equal(h.get(6),before,'RETURN leaves prior pattern unchanged');
-    h.enc(5,1);h.button(24);h.block(256,true);
+    h.enc(6,1);h.button(24);h.block(256,true);
     assert.equal(h.get(6),250,'DATA click loads GLITCH GRID');
     h.button(23);let diff=0;for(let i=0;i<750;++i)diff+=h.block(256,true);
     assert(diff>0.1,'DATA confirmed pattern plays');
-    h.enc(5,1);h.enc(4,1);h.button(9);h.block(256,true);
-    assert.notEqual(h.get(6),250,'ENTER confirms new group');
-    const selected=h.get(6);h.enc(6,1);h.block(256,true);assert.equal(h.get(6),selected);
+    h.button(24);h.event(6,1);h.enc(6,1);h.event(6,0);h.button(9);h.block(256,true);
+    assert.notEqual(h.get(6),250,'ENTER confirms new group after SHIFT DATA');
+    const selected=h.get(6);h.enc(6,1);h.block(256,true);assert.equal(h.get(6),selected,'browse does not change loaded preset');h.button(16);
+    h.button(15);h.enc(6,1);h.button(24);h.block(256,true);assert.equal(h.get(6),selected,'GRID DATA still edits steps');
     console.log('Preset overlay DATA click, ENTER confirm, RETURN cancel and playback PASS');
 }
