@@ -181,9 +181,9 @@ for(const rate of rates){
     assert.equal(h.get(6),250,'DATA click loads GLITCH GRID');
     h.button(23);let diff=0;for(let i=0;i<750;++i)diff+=h.block(256,true);
     assert(diff>0.1,'DATA confirmed pattern plays');
-    h.button(24);h.event(6,1);h.enc(6,1);h.event(6,0);h.button(9);h.block(256,true);
-    assert.notEqual(h.get(6),250,'ENTER confirms new group after SHIFT DATA');
+    h.button(24);h.enc(6,19);h.button(9);h.block(256,true);
+    assert.equal(h.get(6),273,'DATA crosses group boundary and ENTER confirms RATCHET ROLL');
     const selected=h.get(6);h.enc(6,1);h.block(256,true);assert.equal(h.get(6),selected,'browse does not change loaded preset');h.button(16);
     h.button(15);h.enc(6,1);h.button(24);h.block(256,true);assert.equal(h.get(6),selected,'GRID DATA still edits steps');
-    console.log('Preset overlay DATA click, ENTER confirm, RETURN cancel and playback PASS');
+    console.log('Preset overlay single DATA browse/click, cross-group navigation, ENTER, RETURN and GRID editing PASS');
 }
