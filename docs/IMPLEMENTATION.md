@@ -29,3 +29,7 @@ F1 GRID / K6, F2 LIVE, F3 toggle selected cell or latch selected live effect, F4
 CI now exercises the compiled WASM at five rates, variable blocks, eight live lanes, simultaneous triggers, master bypass and clocked steps, and saves SDK-rendered UI screenshots. Automated results are not a physical or listening-test claim.
 
 First 0.2 CI run [49367684453](https://github.com/zentreq/pocket-fx-vibe/actions/runs/49367684453) compiled native WASM and passed SDK checker plus all five performance WASM tests. Artifact packaging failed because the screenshot directory was not created before SDK capture. The follow-up creates the directory and fixes focus ordering; fresh CI required.
+
+## 0.3.0-dev
+
+Adds audio-owned pattern recording, native transport keys, optional raw MIDI input, input/output peak meters and documented host profiles. See [MIDI.md](MIDI.md). The firmware remains mono and one-bar; hardware verification pending.

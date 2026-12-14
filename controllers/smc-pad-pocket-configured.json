@@ -1,0 +1,86 @@
+{
+  "format": 1,
+  "name": "SMC-PAD Pocket - Pocket FX (configured notes)",
+  "match": [
+    "SMC-PAD Pocket"
+  ],
+  "pads": {
+    "channel": 10,
+    "note": 36,
+    "rows": "top-down"
+  },
+  "map": [
+    {
+      "note": 52,
+      "channel": 10,
+      "to": "button",
+      "id": "PLAY"
+    },
+    {
+      "note": 53,
+      "channel": 10,
+      "to": "button",
+      "id": "STOP"
+    },
+    {
+      "note": 54,
+      "channel": 10,
+      "to": "button",
+      "id": "REC"
+    },
+    {
+      "note": 55,
+      "channel": 10,
+      "to": "button",
+      "id": "F1"
+    },
+    {
+      "note": 56,
+      "channel": 10,
+      "to": "button",
+      "id": "F2"
+    },
+    {
+      "note": 57,
+      "channel": 10,
+      "to": "button",
+      "id": "F3"
+    },
+    {
+      "note": 58,
+      "channel": 10,
+      "to": "button",
+      "id": "F5"
+    },
+    {
+      "note": 59,
+      "channel": 10,
+      "to": "button",
+      "id": "F6"
+    },
+    {
+      "note": 60,
+      "channel": 10,
+      "to": "button",
+      "id": "LEFT"
+    },
+    {
+      "note": 61,
+      "channel": 10,
+      "to": "button",
+      "id": "RIGHT"
+    },
+    {
+      "note": 62,
+      "channel": 10,
+      "to": "button",
+      "id": "HOME"
+    },
+    {
+      "note": 63,
+      "channel": 10,
+      "to": "button",
+      "id": "RETURN"
+    }
+  ]
+}

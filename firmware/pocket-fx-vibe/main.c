@@ -44,7 +44,7 @@ static const char *const help_rows[]={
     "F5 / K5","Edit selected effect",
     "F6","Enable audio input",
     "PADS","Grid: steps; Live: hold effects",
-    "RAW MIDI CH 10","Optional notes 36-51 (no profile)",
+    "K3 MIDI","Toggle raw ch 10 notes 36-51",
     "DATA + ENTER","Navigate and operate controls",
     "HOME / RETURN","Help / back"
 };
@@ -127,7 +127,8 @@ static void lights(void){
     vibe_label(VB_F1,"GRID");vibe_label(VB_F2,"LIVE");
     vibe_label(VB_F3,page==LIVE?"LATCH":"STEP");vibe_label(VB_F4,running?"STOP":"PLAY");
     vibe_label(VB_F5,"EDIT");vibe_label(VB_F6,"INPUT");
-    vibe_label(VB_K4,"REC");vibe_label(VB_K5,"FX");vibe_label(VB_K6,"SEQ");
+    vibe_label(VB_K3,"MIDI");vibe_label(VB_K4,"REC");
+    vibe_led_button(VB_K3,0x88aaff,vibe_param_get(P_RAW_MIDI)>0.5f?1:0.1f);vibe_label(VB_K5,"FX");vibe_label(VB_K6,"SEQ");
     vibe_led_button(VB_REC,0xf36b72,recording?1:0.1f);
     vibe_led_button(VB_K4,0xf36b72,recording?1:0.1f);
     vibe_led_button(VB_PLAY,0x68c8b7,running?1:0.1f);
@@ -190,6 +191,7 @@ void vibe_on_event(const vibe_event *e){
         case VB_F3:if(page==LIVE){latched^=1u<<fx;if(recording&&(latched&(1u<<fx)))enqueue(CMD_TAP,fx,0);}else toggle_cell();break;
         case VB_F4:transport(!(__atomic_load_n(&visual_word,__ATOMIC_ACQUIRE)&16u));break;
         case VB_REC:case VB_K4:record_toggle();break;
+        case VB_K3: {int on=vibe_param_get(P_RAW_MIDI)>0.5f;vibe_param_set(P_RAW_MIDI,on?0:1);if(on)raw_held=0;break;}
         case VB_F5:case VB_K5:set_page(EDIT);break;
         case VB_F6:vibe_request(VIBE_REQ_AUDIO_INPUT);break;
         case VB_PLAY:transport(1);break;
@@ -278,6 +280,7 @@ void vibe_on_draw(uint16_t *fb){
     vg_rect(304,10,66,7,0x29343e);vg_rect(304,25,66,7,0x29343e);
     vg_rect(304,10,(int)(66*(meters&255u)/255),7,0x68c8b7);vg_rect(304,25,(int)(66*((meters>>8)&255u)/255),7,0xe6a45e);
     if(recording){vg_circle(171,19,4,0xf36b72);}
+    if(vibe_param_get(P_RAW_MIDI)>0.5f)vg_text("MIDI",42,34,VG_SMALL,0x88aaff,0);
     for(unsigned beat=0;beat<4;++beat){
         char b[8];vg_text(vg_itoa((int)beat+1,b),87+(int)beat*96,35,VG_SMALL,0x9caab5,0);
     }

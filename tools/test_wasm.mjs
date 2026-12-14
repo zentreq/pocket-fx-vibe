@@ -13,7 +13,7 @@ for(const rate of rates){
   }}).exports;
   x.vibe_wasm_init(rate);
   assert(requests.includes(2));assert.equal(x.vibe_wasm_flows(),2);
-  assert.equal(x.vibe_wasm_param_count(),19);
+  assert.equal(x.vibe_wasm_param_count(),20);
   let sample=0;
   function block(n,input=true){
     const io=new Float32Array(x.memory.buffer,x.vibe_wasm_io(),1024);
@@ -58,10 +58,48 @@ for(const rate of rates){
   }
   assert(wet>0.005,'first programmed step wet');
   assert.equal(dry,0,'unpainted second step dry');
-  button(3);for(let i=0;i<4;++i)block(256);
+  button(22);for(let i=0;i<4;++i)block(256);
   assert.equal(block(33,false),0);
+  assert.equal(block(127),0,'STOP clears live and stops pattern');
+  button(1);
+  const midi=(st,n,v)=>x.vibe_wasm_event(5,0,0,0,st|(n<<8)|(v<<16));
+  midi(0x99,36,100);for(let i=0;i<4;++i)block(256);
+  assert.equal(block(128),0,'raw disabled by default');
+  button(12);
+  assert.equal(x.vibe_wasm_param_value(19),1);
+  midi(0x90,36,100);for(let i=0;i<4;++i)block(256);
+  assert.equal(block(128),0,'raw channel filter');
+  midi(0x99,36,100);for(let i=0;i<4;++i)block(256);
+  assert(block(128)>0.001);
+  midi(0x99,36,0);for(let i=0;i<4;++i)block(256);
+  assert.equal(block(128),0,'velocity zero releases');
+  button(21);
+  let frames=0;
+  while(frames<step*1.25){block(128);frames+=128;}
+  midi(0x99,38,100);
+  while(frames<step*2.35){block(128);frames+=128;}
+  midi(0x89,38,0);button(21);
+  button(22);for(let i=0;i<4;++i)block(256);
+  button(0);button(23);
+  let overdub=0,blank=0;frames=0;
+  while(frames<step*3.8){const d=block(128);if(frames>step*1.4&&frames<step*1.8)overdub+=d;if(frames>step*3.3&&frames<step*3.7)blank+=d;frames+=128;}
+  assert(overdub>0.001,'recorded step replays without draw');
+  assert.equal(blank,0,'unrecorded step stays dry');
+  button(22);for(let i=0;i<4;++i)block(256);
+  const dv=new DataView(x.memory.buffer),tp=x.vibe_wasm_transport();
+  dv.setInt32(tp,1,true);dv.setInt32(tp+4,0,true);dv.setFloat32(tp+8,120,true);
+  dv.setInt32(tp+12,4,true);dv.setInt32(tp+16,4,true);
+  button(23);for(let i=0;i<4;++i)block(256);
+  assert.equal(block(128),0,'stopped host is authoritative');
+  dv.setInt32(tp+4,1,true);dv.setFloat64(tp+24,0,true);
+  for(let i=0;i<4;++i)block(256);assert(block(128)>0.001,'host plays first step');
+  dv.setFloat64(tp+24,0.75,true);
+  for(let i=0;i<4;++i)block(256);assert.equal(block(128),0,'host seeks to blank step');
+  button(22);dv.setFloat64(tp+24,0,true);
+  for(let i=0;i<4;++i)block(256);assert.equal(block(128),0,'local STOP inhibits running host pattern');
+  dv.setInt32(tp+4,0,true);x.vibe_wasm_event(8,0,0,0,0);
   const ptr=x.vibe_wasm_draw();
   assert(new Uint16Array(x.memory.buffer,ptr,480*320).some(v=>v!==0));
   button(4);x.vibe_wasm_draw();button(17);x.vibe_wasm_draw();button(16);x.vibe_wasm_draw();
-  console.log(`WASM ${rate} Hz: eight live lanes, overlap, dry/master bypass, variable blocks, programmed steps and GUI-independent audio PASS`);
+  console.log(`WASM ${rate} Hz: eight live lanes, overlap, variable blocks, transport, raw MIDI, overdub replay and host seek/stop PASS`);
 }
