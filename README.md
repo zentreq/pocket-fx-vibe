@@ -2,9 +2,9 @@
 
 A native, open-source performance audio-effects processor built with the VIBE FM SDK, based on the public [Pendel](https://github.com/hugelton/Pendel) firmware by Leo Kuroshita (Hügelton Instruments).
 
-**Status: 0.6.1-dev — original two-bar rhythm library, expanded rack, pattern and sound browsers; CI pending.**
+**Status: 0.6.1-dev — original two-bar rhythm library, expanded rack, pattern and sound browsers; CI passed; browser and hardware retest pending.**
 
-[Download verified 0.5.3-dev development artifact](https://github.com/zentreq/pocket-fx-vibe/actions/runs/49385414029/artifacts/16804204322) (GitHub login may be required). Extract the outer ZIP; install the inner pocket-fx-vibe.zip into the VIBE plugin, or use the WASM with the native browser host. Start with low monitoring volume. All effects are inactive at startup; dry input should pass immediately.
+[Download verified 0.6.1-dev development artifact](https://github.com/zentreq/pocket-fx-vibe/actions/runs/49390375596/artifacts/16808236839) (GitHub login may be required). Extract the outer ZIP; install the inner pocket-fx-vibe.zip into the VIBE plugin, or use the WASM with the native browser host. Start with low monitoring volume. All effects are inactive at startup; dry input should pass immediately.
 
 [Implementation and build instructions](docs/IMPLEMENTATION.md) · [Native CI](https://github.com/zentreq/pocket-fx-vibe/actions)
 
