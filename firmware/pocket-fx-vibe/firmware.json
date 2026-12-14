@@ -1,7 +1,7 @@
 {
   "name": "Pocket FX",
-  "version": "0.3.0-dev",
+  "version": "0.4.0-dev",
   "author": "zentreq",
-  "description": "Native performance FX sequencer, live recording, MIDI controllers and audio metering.",
+  "description": "Native stereo performance FX with independent hybrid audio tempo tracking and original Gate and Repeat engines.",
   "license": "GPL-3.0-only"
 }
