@@ -96,6 +96,48 @@ void tempo_observe(pfx_tempo *t,int credible,float bpm){
     }
     t->target=p->target;t->source=p->source;
 }
+/* Project-authored low-band beat-phase estimate. Fold onset history against
+ * the accepted period. A concentrated peak gives beat phase, not bar identity. */
+static void estimate_phase(pfx_tempo *t){
+    pfx_primary *p=&t->primary;
+    if(t->target<60||t->target>180)return;
+    float period=60*t->rate/(t->hop*t->target);
+    unsigned n=p->ticks<600?p->ticks:600;
+    if(n<period*4)return;
+    float bins[64]={0},sum=0,recent=0,peak=0;
+    for(unsigned i=0;i<n;++i){
+        float v=p->kick[(p->ticks-1u-i)&1023u];
+        if(v>peak)peak=v;
+        if(i<period*2&&v>recent)recent=v;
+    }
+    if(peak<0.0001f||recent<peak*0.12f)return;
+    for(unsigned i=0;i<n;++i){
+        float v=p->kick[(p->ticks-1u-i)&1023u];
+        if(v<peak*0.15f)continue;
+        float q=((float)i+0.5f)/period;q-=(unsigned)q;
+        unsigned bin=(unsigned)(q*64)&63u;
+        bins[bin]+=v;sum+=v;
+    }
+    if(sum<=0)return;
+    unsigned best=0;float highest=0;
+    for(unsigned i=0;i<64;++i){
+        float v=bins[(i+62)&63]+bins[(i+63)&63]+bins[i]+bins[(i+1)&63]+bins[(i+2)&63];
+        if(v>highest){best=i;highest=v;}
+    }
+    if(highest<sum*0.32f)return;
+    float offset=0;
+    for(int j=-2;j<=2;++j)offset+=j*bins[(best+64+j)&63];
+    p->phase=((float)best+0.5f+offset/highest)/64;
+    if(p->phase<0)p->phase+=1;
+    if(p->phase>=1)p->phase-=1;
+    p->phase_period=period;p->phase_tick=t->ticks+1;p->phase_valid=1;
+}
+int tempo_phase(const pfx_tempo *t,float *phase){
+    const pfx_primary *p=&t->primary;
+    if(!p->phase_valid||t->ticks<p->phase_tick||t->ticks-p->phase_tick>150||t->source==TEMPO_SEARCH)return 0;
+    float q=p->phase+((float)(t->ticks-p->phase_tick)+(float)t->count/t->hop)/p->phase_period;
+    *phase=q-(unsigned)q;return 1;
+}
 static void primary_hop(pfx_tempo *t,float feature){
     pfx_primary *p=&t->primary;
     p->onset[p->ticks++&1023u]=feature;
@@ -138,6 +180,7 @@ static void primary_hop(pfx_tempo *t,float feature){
                 if(den< -0.0001f){float d=0.5f*(x-z)/den;if(d>0.5f)d=0.5f;if(d< -0.5f)d=-0.5f;lag+=d;}
             }
             tempo_observe(t,best&&score>=0.22f&&active_history(p),best?60*t->rate/(t->hop*lag):0);
+            if(t->source==TEMPO_PRIMARY||t->source==TEMPO_FALLBACK)estimate_phase(t);
             p->lag=33;
             break;
         }
@@ -178,6 +221,8 @@ void tempo_feed(pfx_tempo *t,const float *in,unsigned n){
         float rise=e-t->prev;
         if(e>0.008f&&rise>0.004f&&rise>t->baseline*2.7f)onset(t);
         t->baseline=0.96f*t->baseline+0.04f*(rise>0?rise:0);
+        float kick=t->primary.energy[0]/t->hop-t->primary.prev[0];
+        t->primary.kick[t->primary.ticks&1023u]=kick>0?kick:0;
         primary_hop(t,primary_feature(&t->primary,t->hop));
         t->prev=e;t->energy=0;t->count=0;++t->ticks;
         if(t->status==INTERVAL_LOCK&&t->ticks-t->lock_tick>200)t->status=INTERVAL_HOLD;

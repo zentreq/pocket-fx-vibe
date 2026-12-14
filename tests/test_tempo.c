@@ -68,5 +68,12 @@ int main(void){
     tempo_init(&t,48000);feed(&t,48000,128,12,4);
     printf("Quiet pulse 128 BPM: %.2f source %u\n",t.target,t.source);
     assert(t.source==TEMPO_PRIMARY&&fabsf(t.target-128)<3);
-    puts("Hybrid detector causal pulse acquisition, quiet input, hold and rejection PASS");
+    tempo_init(&t,48000);feed(&t,48000,120,10,0);
+    float phase=0;assert(tempo_phase(&t,&phase));
+    printf("Beat phase at pulse boundary: %.3f\n",phase);
+    assert(phase<0.15f||phase>0.85f);
+    float zero[128]={0};for(unsigned i=0;i<47;++i)tempo_feed(&t,zero,128);
+    assert(tempo_phase(&t,&phase));assert(phase>0.10f&&phase<0.40f);
+    feed(&t,48000,120,7,3);assert(!tempo_phase(&t,&phase));
+    puts("Hybrid detector causal pulse acquisition, quiet input, beat phase, hold and rejection PASS");
 }

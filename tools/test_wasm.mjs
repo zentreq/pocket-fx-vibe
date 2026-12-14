@@ -37,10 +37,14 @@ for(const rate of rates){
   enc(0,1);assert.equal(x.vibe_wasm_param_value(4),before+1,'1 adjusts parameter');
   assert.equal(x.vibe_wasm_param_value(0),1,'1 must not change lane');
   enc(5,1);assert.equal(x.vibe_wasm_param_value(4),58,'B selects BASE after USER');
-  enc(5,1);assert.equal(x.vibe_wasm_param_value(4),30,'B selects SOFT');
-  enc(5,1);assert.equal(x.vibe_wasm_param_value(4),80,'B selects HARD');
+  enc(5,0.25);enc(5,0.25);enc(5,0.25);assert.equal(x.vibe_wasm_param_value(4),58,'fractional detents do not skip presets');
+  enc(5,0.25);assert.equal(x.vibe_wasm_param_value(4),30,'B selects SOFT');
+  x.vibe_wasm_param_set(4,30);x.vibe_wasm_param_set(5,25); // host echo
+  for(let i=0;i<4;++i)block(256);assert(block(128)>0.001,'stopped B audition audible');
+  enc(5,1);assert.equal(x.vibe_wasm_param_value(4),80,'B selects HARD after equal-value echoes');
   enc(5,1);assert.equal(x.vibe_wasm_param_value(4),before+1,'B restores USER');
   enc(4,-1);assert.equal(x.vibe_wasm_param_value(0),0);
+  for(let i=0;i<4;++i)block(256);assert.equal(block(128),0,'lane change cancels preview');
   enc(3,1);assert.equal(x.vibe_wasm_param_value(18),121,'4 adjusts BPM');
   button(1); // live
   for(let fx=0;fx<10;++fx){
