@@ -23,10 +23,15 @@ cp vendor/pendel/src/dsp/*.[ch] "$DIR/"
 python3 tools/gen_native_tables.py "$DIR"
 sh "$SDK/tools/build.sh" "$DIR"
 node "$SDK/tools/vibe-check.mjs" "$SDK/build/pocket-fx-vibe.wasm" --manifest "$DIR/firmware.json"
+node tools/test_wasm.mjs "$SDK/build/pocket-fx-vibe.wasm"
 mkdir -p dist
 cp "$SDK/build/pocket-fx-vibe.wasm" "$SDK/build/pocket-fx-vibe.json" "$SDK/build/pocket-fx-vibe.zip" dist/
 cp LICENSE dist/LICENSE
 cp -R licenses dist/
 cp docs/SOURCE_PROVENANCE.md dist/
 git rev-parse HEAD > dist/SOURCE_COMMIT.txt
-(cd dist && sha256sum pocket-fx-vibe.wasm pocket-fx-vibe.json pocket-fx-vibe.zip > SHA256SUMS)
+(cd dist && if command -v sha256sum >/dev/null 2>&1; then
+    sha256sum pocket-fx-vibe.wasm pocket-fx-vibe.json pocket-fx-vibe.zip
+else
+    shasum -a 256 pocket-fx-vibe.wasm pocket-fx-vibe.json pocket-fx-vibe.zip
+fi > SHA256SUMS)

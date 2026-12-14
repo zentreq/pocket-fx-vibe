@@ -42,7 +42,11 @@ static const char *const help_rows[] = {
     "HOME / RETURN", "close help"
 };
 
-static float bound(float v, float max) { return v < 0 ? 0 : v > max ? max : v; }
+static float bound(float v, float max) {
+    union { float f; uint32_t u; } bits = {.f = v};
+    if ((bits.u & 0x7f800000u) == 0x7f800000u) return 0;
+    return v < 0 ? 0 : v > max ? max : v;
+}
 static unsigned selected(void) { return (unsigned)(bound(vibe_param_get(P_EFFECT), 3) + 0.5f); }
 static unsigned quant(float v) { return (unsigned)(bound(v, 100) * 2.55f + 0.5f); }
 static void publish(void) {
@@ -70,6 +74,7 @@ static void controls(void) {
     vibe_led_button(VB_F5, 0xf2f2f2, active);
 }
 void vibe_on_init(float sample_rate) {
+    help = 0; last_mix = 100.0f;
     rate_ok = pfx_engine_init(&engine, sample_rate);
     vibe_params(params, P_COUNT);
     vibe_param_groups(groups);
@@ -78,14 +83,18 @@ void vibe_on_init(float sample_rate) {
     publish(); controls();
 }
 void vibe_on_event(const vibe_event *e) {
-    if (e->type == VIBE_EV_BUTTON && e->down &&
-        (e->id == VB_HOME || e->id == VB_RETURN)) {
-        help = e->id == VB_HOME ? !help : 0;
+    if (e->type == VIBE_EV_BUTTON && e->down && e->id == VB_HOME) {
+        help = !help;
+        return;
+    }
+    if (help && e->type == VIBE_EV_BUTTON && e->down && e->id == VB_RETURN) {
+        help = 0;
         return;
     }
     if (help && e->type != VIBE_EV_PARAM) return;
     int id;
     if (!help && vf_event(e, &id) != VF_NO) return;
+    if (e->type == VIBE_EV_BUTTON && e->id == VB_RETURN) return;
     unsigned fx = selected();
     if (e->type == VIBE_EV_ENCODER) {
         if (e->id == VE_1 || e->id == VE_2) {
@@ -130,6 +139,7 @@ void vibe_on_draw(uint16_t *fb) {
         vg_text(i == 3 ? names[fx] : vg_ftoa(v, 0, value), x+5, 207, VG_BIG, 0xf2f2f2, 0);
         vg_rect(x+5, 251, 98, 6, 0x354352);
         vg_rect(x+5, 251, (int)(98.0f * bound(v, i == 3 ? 3 : 100) / (i == 3 ? 3 : 100)), 6, colors[fx]);
+        vibe_led_ring(VE_1+i, bound(v, i == 3 ? 3 : 100) / (i == 3 ? 3 : 100), 0);
         vf_encoder(VE_1+i, x, 174, 108, 94);
     }
     for (int i = 0; i < 6; ++i) {
