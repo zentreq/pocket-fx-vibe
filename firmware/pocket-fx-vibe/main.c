@@ -342,6 +342,8 @@ static void recall_pattern(unsigned id){
     }
     for(unsigned l=0;l<PFX_LANES;++l){for(unsigned j=0;j<9;++j)knob_set(l,j,staging.values[l][j]);sound_slot[l]=11;}
     for(unsigned k=0;k<3;++k)assign[k]=staging.assign[k];
+    /* A user project restores its saved length; factory phrases use the current length. */
+    sequence_bars=staging.bars;if(edit_bar>=sequence_bars)edit_bar=sequence_bars-1;
     publish();__atomic_store_n(&pending,1,__ATOMIC_RELEASE);storage_status=2;
 }
 static int length_apply(unsigned b){
@@ -498,7 +500,7 @@ void vibe_on_audio(const float *in,float *l,float *r,int frames){
     unsigned muted_now=__atomic_load_n(&mute_word,__ATOMIC_ACQUIRE);
     unsigned mix=(g&(1u<<24))?0:g&255u;
     unsigned count=16u<<((g>>25)&7u);if(count>PFX_STEPS_MAX)count=PFX_STEPS_MAX;
-    if(__atomic_load_n(&pending,__ATOMIC_ACQUIRE)){pfx_snapshot_apply(&sequence,&staging,count/16);for(unsigned i=0;i<PFX_LANES;++i)for(unsigned k=0;k<9;++k)values[i][k]=staging.values[i][k];__atomic_store_n(&pending,0,__ATOMIC_RELEASE);}
+    if(__atomic_load_n(&pending,__ATOMIC_ACQUIRE)){count=16*staging.bars;pfx_snapshot_apply(&sequence,&staging,staging.bars);for(unsigned i=0;i<PFX_LANES;++i)for(unsigned k=0;k<9;++k)values[i][k]=staging.values[i][k];__atomic_store_n(&pending,0,__ATOMIC_RELEASE);}
     unsigned painting=__atomic_load_n(&paint_word,__ATOMIC_ACQUIRE),erasing=__atomic_load_n(&erase_word,__ATOMIC_ACQUIRE);
     const vibe_transport_info *t=vibe_transport();
     int host=t->has&&t->bpm>0&&t->bpm<=999;

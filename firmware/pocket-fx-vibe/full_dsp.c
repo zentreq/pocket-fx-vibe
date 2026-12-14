@@ -10,6 +10,9 @@ static const float ceilings[121]={0.2511886f,0.2540973f,0.2570396f,0.2600160f,0.
 static float ab(float x){return x<0?-x:x;}
 static float clamp(float x,float a,float b){return x<a?a:x>b?b:x;}
 static float safe(float x){union{float f;uint32_t u;}v={.f=x};return (v.u&0x7f800000u)==0x7f800000u?0:clamp(x,-1,1);}
+/* A wet-only soft knee: unity below 0.85, smooth bounded peaks above.
+ * Do not apply to unprocessed dry audio or change authored preset data. */
+static float wet_bound(float x){union{float f;uint32_t u;}v={.f=x};if((v.u&0x7f800000u)==0x7f800000u)return 0;float a=ab(x);if(a<=0.85f)return x;float d=a-0.85f;float y=0.85f+0.145f*d/(0.145f+d);return x<0?-y:y;}
 static float mix(float a,float b,float q){return a+(b-a)*q;}
 static float frac(float p){if(p<0)p+=1;return p-(unsigned)p;}
 static float tri(float p){return 1-4*ab(frac(p)-0.5f);}
@@ -129,7 +132,8 @@ static void tonal_fx(pfx_full_dsp *s,const uint16_t *v,float *a,float *b){
     pfx_fx_state *z=&s->fx[6];int16_t *l=s->lines[1][0],*r=s->lines[1][1];
     float q[2]={read_ring(l,PFX_SHORT,z,s->rate/notes[v[0]],0),read_ring(r,PFX_SHORT,z,s->rate/notes[v[0]+v[2]],0)};
     if(v[5])for(unsigned ch=0;ch<2;++ch){float x=q[ch];q[ch]=mix(filt(&z->f[ch][0],x,pole(offhz(v[5]),s->rate)),x,v[6]/100.0f);}
-    write_ring(l,r,PFX_SHORT,z,*a*v[4]/100+q[0]*v[1]/100,*b*v[4]/100+q[1]*v[1]/100,1);
+    float feedback=v[1]/100.0f,excite=v[4]/100.0f*(1-0.55f*feedback);
+    write_ring(l,r,PFX_SHORT,z,wet_bound(*a*excite+q[0]*feedback),wet_bound(*b*excite+q[1]*feedback),1);
     *a=q[0];*b=q[1];width(a,b,v[3]/100.0f);
 }
 static void crush_fx(pfx_full_dsp *s,const uint16_t *v,float *a,float *b){
@@ -157,7 +161,7 @@ static void filter_fx(pfx_full_dsp *s,const uint16_t *v,float *a,float *b,int fi
         else if(mode<12){y=bi(&z->bi[ch][0],y);if(mode>=8)y=bi(&z->bi[ch][1],y);}
         else{unsigned poles=mode-10;float u=safe(y-z->f[ch][poles-1]*v[2]*0.018f);for(unsigned j=0;j<poles;++j)u=filt(&z->f[ch][j],u,pole(f,s->rate));y=mode==15?y-u:u;}
         if(v[3]){float va=(bi(&z->bi[ch][2],x[ch])+bi(&z->bi[ch][3],x[ch]))*0.7f,vb=(bi(&z->bi[ch][4],x[ch])+bi(&z->bi[ch][5],x[ch]))*0.7f;y=mix(y,mix(va,vb,v[7]/100.0f),v[3]/100.0f);}
-        out[ch]=safe(y);
+        out[ch]=wet_bound(y);
     }if(mode==3)write_ring(s->lines[4][0],s->lines[4][1],PFX_SHORT,z,safe(x[0]+out[0]*v[2]*0.005f),safe(x[1]+out[1]*v[2]*0.005f),1);*a=out[0];*b=out[1];
 }
 static void phaser_fx(pfx_full_dsp *s,const uint16_t *v,float bpm,float *a,float *b){
@@ -250,8 +254,8 @@ void full_process(pfx_full_dsp *s,const uint16_t values[PFX_LANES][9],unsigned m
                 case 12:reverb_fx(s,v,&a,&b,active);break;
                 case 13:level_fx(s,v,bpm,&a,&b);break;
             }
-            if(f==11||f==12){z->gate=slew(z->gate,active?1:0,delta);left[i]=safe(x*(1-z->gate*z->gain)+a*z->gain);right[i]=safe(y*(1-z->gate*z->gain)+b*z->gain);}
-            else {left[i]=safe(mix(x,a,z->gain));right[i]=safe(mix(y,b,z->gain));}
+            if(f==11||f==12){z->gate=slew(z->gate,active?1:0,delta);left[i]=z->gain>0?wet_bound(x*(1-z->gate*z->gain)+a*z->gain):x;right[i]=z->gain>0?wet_bound(y*(1-z->gate*z->gain)+b*z->gain):y;}
+            else if(z->gain>0){left[i]=wet_bound(mix(x,a,z->gain));right[i]=wet_bound(mix(y,b,z->gain));}
         }
     }
     for(unsigned i=0;i<n;++i){

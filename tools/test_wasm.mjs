@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 const mod=new WebAssembly.Module(fs.readFileSync(process.argv[2]));
 const rates=[44100,44118,48000,88200,96000];
 const ids=[[2,3,44,45,46,47,-1,-1,48],[4,5,-1,-1,-1,-1,-1,-1,49],[6,7,50,51,52,53,54,55,56],[8,9,-1,-1,-1,-1,-1,-1,57],[10,11,58,59,60,61,-1,-1,62],[12,13,-1,-1,-1,-1,-1,-1,63],[14,15,-1,-1,-1,-1,-1,-1,64],[16,17,-1,-1,-1,-1,-1,-1,65],[21,22,66,67,68,69,70,-1,71],[23,24,72,73,74,75,76,77,78],[26,27,79,80,81,82,83,84,85],[28,29,86,87,88,89,90,-1,91],[30,31,92,93,94,95,-1,-1,96],[32,33,97,98,99,100,101,102,103],[34,35,104,105,106,107,108,109,110],[36,37,111,112,113,114,115,-1,116],[38,39,117,118,119,120,121,122,123],[40,41,124,125,126,127,128,129,130],[42,43,131,132,133,134,135,-1,136]];
-function host(rate,store=new Map()){
+function host(rate,store=new Map(),fixture=null){
     let audio=false,frame=0,x;const requests=[];
     const dec=new TextDecoder();
     x=new WebAssembly.Instance(mod,{env:{vibe_host_request:id=>{assert(!audio);requests.push(id);},vibe_host_log:()=>{assert(!audio);},
@@ -13,7 +13,7 @@ function host(rate,store=new Map()){
     x.vibe_wasm_init(rate);assert.equal(x.vibe_wasm_param_count(),137);assert.equal(x.vibe_wasm_flows(),2);
     function block(n=128,stereo=false,input=true){
         const io=new Float32Array(x.memory.buffer,x.vibe_wasm_io(),1024);let a=new Float32Array(n),b=new Float32Array(n);
-        for(let i=0;i<n;++i){a[i]=input?0.31*Math.sin((frame+i)*2*Math.PI*441/rate)+0.12*Math.sin((frame+i)*2*Math.PI*917/rate):0;b[i]=stereo&&input?0.23*Math.sin((frame+i)*2*Math.PI*713/rate):a[i];io[i]=a[i];io[768+i]=b[i];}
+        for(let i=0;i<n;++i){a[i]=input?(fixture?fixture(frame+i,rate,0):0.31*Math.sin((frame+i)*2*Math.PI*441/rate)+0.12*Math.sin((frame+i)*2*Math.PI*917/rate)):0;b[i]=stereo&&input?(fixture?fixture(frame+i,rate,1):0.23*Math.sin((frame+i)*2*Math.PI*713/rate)):a[i];io[i]=a[i];io[768+i]=b[i];}
         frame+=n;io.fill(NaN,256,768);audio=true;x.vibe_wasm_audio(n,input?(stereo?3:1):0);audio=false;
         let diff=0;for(let i=0;i<n;++i){const l=io[256+i],r=io[512+i];assert(Number.isFinite(l)&&Number.isFinite(r)&&Math.abs(l)<=1&&Math.abs(r)<=1);diff+=Math.abs(l-a[i])+Math.abs(r-b[i]);}
         for(let i=n;i<256;++i)assert(Number.isNaN(io[256+i])&&Number.isNaN(io[512+i]));return diff/n;
@@ -54,7 +54,7 @@ for(const rate of rates){
     // Restart: read both files, restore user pattern and original values.
     const z=host(rate,h.store);z.param(20,0);z.button(14);z.button(4);z.enc(6,-4);z.button(2);z.block(256,true);
     assert.equal(z.get(2),6,'persistent sound survives reinit');
-    z.button(22);z.button(15);z.event(6,1);z.button(15);z.event(6,0);z.enc(6,6);z.block(256,true);z.button(2);z.block(256,true);
+    z.button(22);z.button(15); // restart at default two bars; user recall must restore 64 without manual resize
     z.button(0);for(let i=0;i<16;++i)z.enc(6,32);z.enc(6,-31);z.block(256,true);z.button(2);z.block(256,true);z.button(16);
     assert.equal(z.get(2),Math.min(bits+1,14),'persistent pattern restores lane values');
     const dv=new DataView(z.x.memory.buffer),tp=z.x.vibe_wasm_transport();dv.setInt32(tp,1,true);dv.setInt32(tp+4,1,true);dv.setFloat32(tp+8,120,true);dv.setInt32(tp+12,4,true);dv.setInt32(tp+16,4,true);dv.setFloat64(tp+24,63*4,true);z.button(23); // explicit PLAY clears STOP inhibit
@@ -72,4 +72,38 @@ for(const rate of rates){
     for(let n=1;n<=256;++n)z.block(n,true);
     z.button(17);z.draw();z.button(5);assert(z.requests.filter(i=>i===2).length>=2);
     console.log(`WASM ${rate} Hz: stereo dry, native 137 controls, original sound apply/save, 64 bars, persistent bank, Box triggers, bypass, variable blocks PASS`);
+}
+
+/* Raw controller and record regressions on the rewritten native event path. */
+for(const rate of rates){
+    const h=host(rate),{x,block,button,param}=h;
+    const midi=(st,n,v)=>x.vibe_wasm_event(5,0,0,0,st|(n<<8)|(v<<16));
+    const blocks=(n)=>{let d=0;for(let i=0;i<n;++i)d+=block(256,true);return d;};
+    const dry=()=>{blocks(5);assert.equal(block(128,true),0);};
+    param(20,0);param(2,12);param(3,10);midi(0x99,36,100);dry();
+    button(12);midi(0x90,36,100);dry();
+    midi(0x99,36,100);blocks(5);assert(block(128,true)>0.001);
+    midi(0x99,36,0);dry();
+    midi(0x99,36,100);blocks(5);button(17);midi(0x89,36,0);dry();button(16);
+    for(const cc of [120,123]){midi(0x99,36,100);blocks(5);midi(0xb9,cc,0);dry();}
+    midi(0x99,36,100);blocks(5);button(15);midi(0x89,36,0);dry();button(1);
+    midi(0x99,36,100);blocks(5);button(12);dry();button(12);
+    param(18,120);button(21);
+    const step=rate/8;
+    for(let i=0;i<Math.ceil(step*1.1/256);++i)block(256,true);
+    midi(0x99,36,100);for(let i=0;i<Math.ceil(step*0.55/256);++i)block(256,true);
+    midi(0x89,36,0);button(22);blocks(5);button(15);button(23);
+    let at=0,wet=0,blank=0;while(at<step*2.7){let d=block(128,true);if(at>step*0.2&&at<step*0.7)blank+=d;if(at>step*1.3&&at<step*1.7)wet+=d;at+=128;}
+    assert.equal(blank,0,'blank first step');assert(wet>0.005,'raw MIDI recorded second step');
+    button(22);dry();
+    console.log(`MIDI ${rate} Hz: channel filter, release, panic CC, page changes, disable, record and playback PASS`);
+}
+/* Wet headroom is not a master limiter. A clean full-level input must stay dry. */
+{
+    const h=host(48000,new Map(),(n,r,c)=>0.99*Math.sin(n*(c?0.072:0.11)));
+    assert.equal(h.block(256,true),0,'loud dry input unchanged');
+    h.param(0,15);h.button(14);h.button(4);h.enc(6,-6);h.button(2);h.block(256,true);h.button(16);h.button(2);
+    for(let i=0;i<500;++i)h.block(256,true);
+    h.button(13);for(let i=0;i<5;++i)h.block(256,true);assert.equal(h.block(256,true),0,'loud bypass unchanged');
+    console.log('Loud dry and bypass transparency PASS');
 }
