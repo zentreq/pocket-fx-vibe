@@ -16,7 +16,7 @@ typedef struct {
     pfx_fx_state fx[14];
     int16_t captures[4][2][PFX_CAP];
     int16_t echo[2][PFX_ECHO];
-    int16_t lines[4][2][PFX_SHORT];
+    int16_t lines[5][2][PFX_SHORT];
 } pfx_full_dsp;
 void full_init(pfx_full_dsp *s,float rate);
 void full_process(pfx_full_dsp *s,const uint16_t values[PFX_LANES][9],unsigned mask,float bpm,const float *dry_l,const float *dry_r,float *left,float *right,unsigned n,float master,int wrap);

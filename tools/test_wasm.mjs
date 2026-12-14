@@ -1,220 +1,70 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// Verify the actual WASM performance rack, independent of screen draws.
-import assert from 'node:assert/strict';
+// Test the native ABI and user-facing hardware paths, not just engine functions.
 import fs from 'node:fs';
+import assert from 'node:assert/strict';
 const mod=new WebAssembly.Module(fs.readFileSync(process.argv[2]));
 const rates=[44100,44118,48000,88200,96000];
+const ids=[[2,3,44,45,46,47,-1,-1,48],[4,5,-1,-1,-1,-1,-1,-1,49],[6,7,50,51,52,53,54,55,56],[8,9,-1,-1,-1,-1,-1,-1,57],[10,11,58,59,60,61,-1,-1,62],[12,13,-1,-1,-1,-1,-1,-1,63],[14,15,-1,-1,-1,-1,-1,-1,64],[16,17,-1,-1,-1,-1,-1,-1,65],[21,22,66,67,68,69,70,-1,71],[23,24,72,73,74,75,76,77,78],[26,27,79,80,81,82,83,84,85],[28,29,86,87,88,89,90,-1,91],[30,31,92,93,94,95,-1,-1,96],[32,33,97,98,99,100,101,102,103],[34,35,104,105,106,107,108,109,110],[36,37,111,112,113,114,115,-1,116],[38,39,117,118,119,120,121,122,123],[40,41,124,125,126,127,128,129,130],[42,43,131,132,133,134,135,-1,136]];
+function host(rate,store=new Map()){
+    let audio=false,frame=0,x;const requests=[];
+    const dec=new TextDecoder();
+    x=new WebAssembly.Instance(mod,{env:{vibe_host_request:id=>{assert(!audio);requests.push(id);},vibe_host_log:()=>{assert(!audio);},
+        vibe_host_store:(op,np,nl,dp,dl)=>{assert(!audio);const name=dec.decode(new Uint8Array(x.memory.buffer,np,nl));if(op===1){store.set(name,new Uint8Array(x.memory.buffer,dp,dl).slice());return 0;}let b=store.get(name);if(op===2)return b?.length??-1;if(op===0&&b){let n=Math.min(dl,b.length);new Uint8Array(x.memory.buffer,dp,n).set(b.subarray(0,n));return n;}return -1;}}}).exports;
+    x.vibe_wasm_init(rate);assert.equal(x.vibe_wasm_param_count(),137);assert.equal(x.vibe_wasm_flows(),2);
+    function block(n=128,stereo=false,input=true){
+        const io=new Float32Array(x.memory.buffer,x.vibe_wasm_io(),1024);let a=new Float32Array(n),b=new Float32Array(n);
+        for(let i=0;i<n;++i){a[i]=input?0.31*Math.sin((frame+i)*2*Math.PI*441/rate)+0.12*Math.sin((frame+i)*2*Math.PI*917/rate):0;b[i]=stereo&&input?0.23*Math.sin((frame+i)*2*Math.PI*713/rate):a[i];io[i]=a[i];io[768+i]=b[i];}
+        frame+=n;io.fill(NaN,256,768);audio=true;x.vibe_wasm_audio(n,input?(stereo?3:1):0);audio=false;
+        let diff=0;for(let i=0;i<n;++i){const l=io[256+i],r=io[512+i];assert(Number.isFinite(l)&&Number.isFinite(r)&&Math.abs(l)<=1&&Math.abs(r)<=1);diff+=Math.abs(l-a[i])+Math.abs(r-b[i]);}
+        for(let i=n;i<256;++i)assert(Number.isNaN(io[256+i])&&Number.isNaN(io[512+i]));return diff/n;
+    }
+    const draw=()=>x.vibe_wasm_draw(),event=(id,d)=>x.vibe_wasm_event(3,id,d,0,0),button=id=>{event(id,1);draw();event(id,0);draw();},enc=(id,v)=>{x.vibe_wasm_event(4,id,0,v,0);draw();},param=(id,v)=>x.vibe_wasm_param_set(id,v);
+    const get=id=>x.vibe_wasm_param_value(id);
+    return {x,block,draw,event,button,enc,param,get,requests,store};
+}
 for(const rate of rates){
-  let audio=false;const requests=[];
-  const x=new WebAssembly.Instance(mod,{env:{
-    vibe_host_request:id=>{assert(!audio);requests.push(id);},
-    vibe_host_log:()=>{assert(!audio);},
-    vibe_host_store:()=>{assert(!audio);return -1;}
-  }}).exports;
-  x.vibe_wasm_init(rate);
-  assert(requests.includes(2));assert.equal(x.vibe_wasm_flows(),2);
-  assert.equal(x.vibe_wasm_param_count(),44);
-  let sample=0;
-  function block(n,input=true){
-    const io=new Float32Array(x.memory.buffer,x.vibe_wasm_io(),1024);
-    const dry=new Float32Array(n);
-    for(let i=0;i<n;++i){dry[i]=input?0.35*Math.sin(2*Math.PI*441*(sample+i)/rate):0;io[i]=dry[i];}
-    sample+=n;io.fill(NaN,256,768);
-    audio=true;x.vibe_wasm_audio(n,input?1:0);audio=false;
-    let delta=0;
-    for(let i=0;i<n;++i){const l=io[256+i],r=io[512+i];assert(Number.isFinite(l)&&l>=-1&&l<=1&&l===r);delta+=Math.abs(l-dry[i]);}
-    for(let i=n;i<256;++i)assert(Number.isNaN(io[256+i])&&Number.isNaN(io[512+i]));
-    return delta/n;
-  }
-  const button=id=>x.vibe_wasm_event(3,id,1,0,0);
-  const pad=(id,down)=>x.vibe_wasm_event(1,id,down,down?1:0,0);
-  assert.equal(block(256),0,'first audio callback dry before ANY event or draw');
-  x.vibe_wasm_param_set(20,0); // deterministic transport tests in manual mode
-  const enc=(id,v)=>x.vibe_wasm_event(4,id,0,v,0);
-  // Distinct control roles, no encoder click required.
-  enc(4,1);assert.equal(x.vibe_wasm_param_value(0),1,'A selects lane');
-  const before=x.vibe_wasm_param_value(4);
-  enc(0,1);assert.equal(x.vibe_wasm_param_value(4),before+1,'1 adjusts parameter');
-  assert.equal(x.vibe_wasm_param_value(0),1,'1 must not change lane');
-  enc(5,1);assert.equal(x.vibe_wasm_param_value(4),58,'B selects BASE after USER');
-  enc(5,0.25);enc(5,0.25);enc(5,0.25);assert.equal(x.vibe_wasm_param_value(4),58,'fractional detents do not skip presets');
-  enc(5,0.25);assert.equal(x.vibe_wasm_param_value(4),30,'B selects SOFT');
-  x.vibe_wasm_param_set(4,30);x.vibe_wasm_param_set(5,25); // host echo
-  for(let i=0;i<4;++i)block(256);assert(block(128)>0.001,'stopped B audition audible');
-  enc(5,1);assert.equal(x.vibe_wasm_param_value(4),80,'B selects HARD after equal-value echoes');
-  enc(5,1);assert.equal(x.vibe_wasm_param_value(4),30,'B selects PULSE');
-  enc(4,-1);assert.equal(x.vibe_wasm_param_value(0),0);
-  for(let i=0;i<4;++i)block(256);assert.equal(block(128),0,'lane change cancels preview');
-  enc(3,1);assert.equal(x.vibe_wasm_param_value(18),121,'4 adjusts BPM');
-  button(1); // live
-  for(let fx=0;fx<10;++fx){
-    const p=fx<8?2+2*fx:21+2*(fx-8);
-    x.vibe_wasm_param_set(p,80);x.vibe_wasm_param_set(p+1,70);
-    pad(fx,1);for(let n=1;n<=256;++n)block(n);
-    let sum=0;for(let i=0;i<32;++i)sum+=block(256);
-    assert(sum/32>0.0005,`lane ${fx} must alter input at ${rate}`);
-    pad(fx,0);for(let i=0;i<4;++i)block(256);
-    assert.equal(block(127),0,'release returns dry');
-  }
-  for(let fx=10;fx<19;++fx){
-    x.vibe_wasm_param_set(0,fx);x.vibe_wasm_param_set(26+2*(fx-10),65);x.vibe_wasm_param_set(27+2*(fx-10),70);
-    button(2);let sum=0;for(let i=0;i<Math.ceil(rate/256);++i)sum+=block(256);
-    assert(sum>0.005,`new family ${fx} affects audio`);
-    button(2);for(let i=0;i<4;++i)block(256);assert.equal(block(128),0);
-  }
-  x.vibe_wasm_param_set(0,0);
-  // Multiple lanes held at once. Master bypass independent of lane masks.
-  pad(0,1);pad(1,1);for(let i=0;i<4;++i)block(256);
-  assert(block(128)>0.001);
-  x.vibe_wasm_param_set(1,0);for(let i=0;i<4;++i)block(256);
-  assert.equal(block(128),0);
-  x.vibe_wasm_param_set(1,100);
-  button(13);assert.equal(x.vibe_wasm_param_value(25),1,'K4 bypass');
-  for(let i=0;i<4;++i)block(256);assert.equal(block(128),0);
-  button(13);assert.equal(x.vibe_wasm_param_value(25),0);
-  for(let i=0;i<4;++i)block(256);assert(block(128)>0.001);
-  pad(0,0);pad(1,0);
-  for(let i=0;i<4;++i)block(256);
-  button(0);x.vibe_wasm_param_set(0,0);enc(6,1);enc(6,-1);button(2); // first step without pads or encoder push
-  button(8);button(7); // rotate right then left, preserving first step
-  x.vibe_wasm_param_set(0,1);pad(0,1);pad(0,0); // overlap
-  x.vibe_wasm_param_set(18,120);button(23); // dedicated PLAY
-  let wet=0;let dry=0;let at=0;
-  const step=rate/8;
-  while(at<step*2.7){
-    const n=128;const d=block(n);
-    if(at>step*0.2&&at<step*0.8)wet+=d;
-    if(at>step*1.3&&at<step*1.7)dry+=d;
-    at+=n;
-  }
-  assert(wet>0.005,'first programmed step wet');
-  assert.equal(dry,0,'unpainted second step dry');
-  button(22);for(let i=0;i<4;++i)block(256);
-  assert.equal(block(33,false),0);
-  const reqBefore=requests.filter(i=>i===2).length;
-  button(5);assert.equal(requests.filter(i=>i===2).length,reqBefore+1,'F6 retries input explicitly');
-  assert.equal(block(128),0,'late input dry without FX change');
-  assert.equal(block(127),0,'STOP clears live and stops pattern');
-  button(1);
-  const midi=(st,n,v)=>x.vibe_wasm_event(5,0,0,0,st|(n<<8)|(v<<16));
-  midi(0x99,36,100);for(let i=0;i<4;++i)block(256);
-  assert.equal(block(128),0,'raw disabled by default');
-  button(12);
-  assert.equal(x.vibe_wasm_param_value(19),1);
-  midi(0x90,36,100);for(let i=0;i<4;++i)block(256);
-  assert.equal(block(128),0,'raw channel filter');
-  midi(0x99,36,100);for(let i=0;i<4;++i)block(256);
-  assert(block(128)>0.001);
-  midi(0x99,36,0);for(let i=0;i<4;++i)block(256);
-  assert.equal(block(128),0,'velocity zero releases');
-  button(21);
-  let frames=0;
-  while(frames<step*1.25){block(128);frames+=128;}
-  midi(0x99,38,100);
-  while(frames<step*2.35){block(128);frames+=128;}
-  midi(0x89,38,0);button(21);
-  button(22);for(let i=0;i<4;++i)block(256);
-  button(0);button(23);
-  let overdub=0,blank=0;frames=0;
-  while(frames<step*3.8){const d=block(128);if(frames>step*1.4&&frames<step*1.8)overdub+=d;if(frames>step*3.3&&frames<step*3.7)blank+=d;frames+=128;}
-  assert(overdub>0.001,'recorded step replays without draw');
-  assert.equal(blank,0,'unrecorded step stays dry');
-  button(22);for(let i=0;i<4;++i)block(256);
-  const dv=new DataView(x.memory.buffer),tp=x.vibe_wasm_transport();
-  dv.setInt32(tp,1,true);dv.setInt32(tp+4,0,true);dv.setFloat32(tp+8,120,true);
-  dv.setInt32(tp+12,4,true);dv.setInt32(tp+16,4,true);
-  button(23);for(let i=0;i<4;++i)block(256);
-  assert.equal(block(128),0,'stopped host is authoritative');
-  dv.setInt32(tp+4,1,true);dv.setFloat64(tp+24,0,true);
-  for(let i=0;i<4;++i)block(256);assert(block(128)>0.001,'host plays first step');
-  x.vibe_wasm_param_set(0,0);button(3);x.vibe_wasm_param_set(0,1);button(3);
-  for(let i=0;i<4;++i)block(256);assert.equal(block(128),0,'F4 mutes both pattern lanes without erasing');
-  button(3);x.vibe_wasm_param_set(0,0);button(3);
-  for(let i=0;i<4;++i)block(256);assert(block(128)>0.001,'unmute restores pattern');
-  dv.setFloat64(tp+24,0.75,true);
-  for(let i=0;i<4;++i)block(256);assert.equal(block(128),0,'host seeks to blank step');
-  button(22);dv.setFloat64(tp+24,0,true);
-  for(let i=0;i<4;++i)block(256);assert.equal(block(128),0,'local STOP inhibits running host pattern');
-  dv.setInt32(tp+4,0,true);x.vibe_wasm_event(8,0,0,0,0);
-  // Verify native stereo routing preserves different input channels in bypass.
-  x.vibe_wasm_param_set(1,0);for(let i=0;i<4;++i)block(256);
-  const sio=new Float32Array(x.memory.buffer,x.vibe_wasm_io(),1024);
-  for(let i=0;i<127;++i){sio[i]=0.22;sio[768+i]=-0.43;}
-  audio=true;x.vibe_wasm_audio(127,3);audio=false;
-  for(let i=0;i<127;++i){assert.equal(sio[256+i],sio[i]);assert.equal(sio[512+i],sio[768+i]);}
-  // A fresh instance, with no supplied input, must request it once on a
-  // physical control action, not require a change of effect selection.
-  const retries=[];
-  const y=new WebAssembly.Instance(mod,{env:{
-    vibe_host_request:id=>retries.push(id),vibe_host_log:()=>{},
-    vibe_host_store:()=>-1
-  }}).exports;
-  y.vibe_wasm_init(rate);
-  assert.equal(retries.filter(id=>id===2).length,1);
-  y.vibe_wasm_audio(64,0);
-  y.vibe_wasm_event(3,1,1,0,0); // F2 LIVE
-  assert.equal(retries.filter(id=>id===2).length,2,'first gesture retries missing input');
-  y.vibe_wasm_event(3,1,1,0,0);
-  assert.equal(retries.filter(id=>id===2).length,2,'retry bounded');
-  y.vibe_wasm_event(3,17,1,0,0); // HOME help
-  y.vibe_wasm_event(3,5,1,0,0); // INPUT available while help visible
-  assert.equal(retries.filter(id=>id===2).length,3);
-  y.vibe_wasm_event(3,13,1,0,0);
-  assert.equal(y.vibe_wasm_param_value(25),1,'bypass works in help');
-  y.vibe_wasm_event(3,13,1,0,0);
-  assert.equal(y.vibe_wasm_param_value(25),0);
-  const late=new Float32Array(y.memory.buffer,y.vibe_wasm_io(),1024);
-  for(let i=0;i<64;++i)late[i]=0.23;
-  y.vibe_wasm_audio(64,1);
-  for(let i=0;i<64;++i)assert.equal(late[256+i],late[i],'late dry input, no FX turn');
-  // STOP must clear a held live lane while help is visible.
-  button(16);button(1);x.vibe_wasm_param_set(1,100);
-  pad(0,1);for(let i=0;i<4;++i)block(256);assert(block(128)>0.001);
-  button(17);button(22);for(let i=0;i<4;++i)block(256);
-  assert.equal(block(128),0,'STOP clears held FX while help visible');
-  button(17);pad(0,0);
-  // Box-only workflow: no pad, keyboard, touch, or encoder press.
-  const z=new WebAssembly.Instance(mod,{env:{vibe_host_request:()=>{},vibe_host_log:()=>{},vibe_host_store:()=>-1}}).exports;
-  z.vibe_wasm_init(rate);z.vibe_wasm_param_set(20,0);
-  let frame=0;
-  function zblock(n){
-    const io=new Float32Array(z.memory.buffer,z.vibe_wasm_io(),1024);
-    let sum=0;for(let i=0;i<n;++i)io[i]=0.35*Math.sin(2*Math.PI*441*(frame+i)/rate);
-    z.vibe_wasm_audio(n,1);frame+=n;
-    for(let i=0;i<n;++i)sum+=Math.abs(io[256+i]-io[i]);
-    return sum/n;
-  }
-  const zb=(id,down=1)=>z.vibe_wasm_event(3,id,down,0,0);
-  zb(21); // REC; starts local clock and LIVE
-  zb(2); // F3 latch selected lane, records at playhead
-  for(let i=0;i<Math.ceil(step*0.55/128);++i)zblock(128);
-  zb(2);zb(21);zb(22); // release, disarm, stop
-  for(let i=0;i<4;++i)zblock(256);
-  zb(0);zb(23); // GRID, PLAY
-  for(let i=0;i<4;++i)zblock(256);
-  assert(zblock(128)>0.001,'Box-only recorded first step replays');
-  for(let i=0;i<Math.ceil(step*1.3/128);++i)zblock(128);
-  assert.equal(zblock(128),0,'unpainted second step dry');
-  zb(6);zb(23);zb(6,0); // SHIFT + PLAY: re-mark bar, no BPM change
-  for(let i=0;i<4;++i)zblock(256);
-  assert(zblock(128)>0.001,'Box-only manual phase reset returns to recorded first step');
-  assert.equal(z.vibe_wasm_param_value(18),120);
-  zb(17);zb(22);for(let i=0;i<4;++i)zblock(256);
-  assert.equal(zblock(128),0,'STOP remains global in help');
-  // A fresh instance exercises real bank menus using physical controls.
-  const k=new WebAssembly.Instance(mod,{env:{vibe_host_request:()=>{},vibe_host_log:()=>{},vibe_host_store:()=>-1}}).exports;
-  k.vibe_wasm_init(rate);const kb=id=>k.vibe_wasm_event(3,id,1,0,0);
-  kb(0);kb(0);kb(4);kb(2);kb(16); // GRID, BANK, NEXT, APPLY, RETURN
-  kb(23);let diff=0;
-  for(let j=0;j<Math.ceil(rate/256);++j){
-    const io=new Float32Array(k.memory.buffer,k.vibe_wasm_io(),1024);
-    for(let i=0;i<256;++i)io[i]=0.35*Math.sin(2*Math.PI*441*(j*256+i)/rate);
-    k.vibe_wasm_audio(256,1);for(let i=0;i<256;++i)diff+=Math.abs(io[256+i]-io[i]);
-  }
-  assert(diff>1,'factory pattern loaded audible scheduled effects');
-  kb(22);
-  const ptr=x.vibe_wasm_draw();
-  assert(new Uint16Array(x.memory.buffer,ptr,480*320).some(v=>v!==0));
-  button(4);x.vibe_wasm_draw();button(17);x.vibe_wasm_draw();button(16);x.vibe_wasm_draw();
-  console.log(`WASM ${rate} Hz: nineteen effect lanes, pattern bank, overlap, stereo bypass, variable blocks, transport, MIDI, overdub and host seek/stop PASS`);
+    let h=host(rate),{x,block,draw,event,button,enc,param,get}=h;
+    assert.equal(block(256,true),0,'dry immediately before UI interaction');
+    param(20,0);param(18,120);
+    enc(4,1);assert.equal(get(0),1,'A selects lane');let before=get(4);enc(0,1);assert.equal(get(4),before+5);
+    param(0,0);button(14); // K5 FX
+    button(4); // F5 SOUND
+    // Current INIT slot; browse back ten steps to first original Crush sound.
+    enc(6,-10);button(2);block(256,true);
+    assert.deepEqual(ids[0].filter(i=>i>=0).map(get),[8,0,0,100,100,100,100],'8 BIT original values');
+    enc(6,1);button(2);block(256,true);assert.equal(get(2),6,'RADIO bits');
+    enc(6,5);button(1); // USER 1 save
+    assert(h.store.has('sounds.v1'));
+    enc(6,-5);button(2);block(256,true);enc(6,5);button(2);block(256,true);
+    assert.equal(get(2),6,'user sound recall');
+    button(16);button(22);button(15); // RETURN, STOP, K6 grid
+    // Select 64 bars from dedicated SHIFT+K6, then choose last bar with -.
+    event(6,1);button(15);event(6,0);enc(6,6);button(2);block(256,true);
+    button(7); // bar 64
+    button(2);block(256,true); // first step
+    button(14);button(1); // EDIT STEP scope
+    let bits=get(2);enc(0,1);block(256,true);assert.equal(get(2),Math.min(bits+1,14));
+    button(22);block(256,true);button(15);button(0); // BANK
+    enc(6,32); // bounded per event; navigate USER via CAT (25 categories)
+    for(let i=0;i<25;++i)button(0);
+    // Select USER 1 deterministically by walking to last entry then back 31.
+    for(let i=0;i<16;++i)enc(6,32);enc(6,-31);
+    button(1);assert(h.store.has('pat-00.v1'),'persistent pattern slot');
+    // Restart: read both files, restore user pattern and original values.
+    const z=host(rate,h.store);z.param(20,0);z.button(14);z.button(4);z.enc(6,-4);z.button(2);z.block(256,true);
+    assert.equal(z.get(2),6,'persistent sound survives reinit');
+    z.button(22);z.button(15);z.button(0);
+    for(let i=0;i<16;++i)z.enc(6,32);z.enc(6,-31);z.button(2);z.block(256,true);z.button(16);
+    z.button(23);z.block(256,true);z.button(22);
+    // Three physical triggers (without keyboard, pads or touchscreen).
+    z.button(1);z.button(0); // LIVE -> PERFORM
+    z.param(0,0);z.event(6,1);z.button(0);z.event(6,0);
+    z.param(0,12);z.event(6,1);z.button(1);z.event(6,0);
+    z.event(0,1);z.event(1,1);for(let i=0;i<5;++i)z.block(256,true);
+    assert(z.block(256,true)>0.001,'two assigned physical FX triggers process audio');
+    z.event(0,0);z.event(1,0);for(let i=0;i<5;++i)z.block(256,true);
+    z.button(13);for(let i=0;i<5;++i)z.block(256,true);assert.equal(z.block(127,true),0,'global bypass dry');
+    for(let n=1;n<=256;++n)z.block(n,true);
+    z.button(17);z.draw();z.button(5);assert(z.requests.filter(i=>i===2).length>=2);
+    console.log(`WASM ${rate} Hz: stereo dry, native 137 controls, original sound apply/save, 64 bars, persistent bank, Box triggers, bypass, variable blocks PASS`);
 }

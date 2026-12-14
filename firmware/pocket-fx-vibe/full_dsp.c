@@ -50,8 +50,9 @@ static float bi(pfx_biquad *b,float x){float y=b->b0*x+b->z1;b->z1=clamp(b->b1*x
 void full_init(pfx_full_dsp *s,float rate){unsigned char *p=(unsigned char *)s;for(unsigned i=0;i<sizeof *s;++i)p[i]=0;s->rate=rate;s->master=1;}
 static void loop_fx(pfx_full_dsp *s,unsigned f,const uint16_t *v,float bpm,float *a,float *b,int active,int wrap){
     pfx_fx_state *z=&s->fx[f];unsigned dec=quality(v[7]);int16_t *l=s->captures[f][0],*r=s->captures[f][1];
-    if(!active||z->quality!=dec||z->valid<32){z->age=0;write_ring(l,r,PFX_CAP,z,*a,*b,dec);return;}
     float base=s->rate*240/(bpm*(float)(1u<<v[0])*dec);
+    unsigned needed=(unsigned)clamp(base+2,32,PFX_CAP);
+    if(!active||z->quality!=dec||(!z->age&&z->valid<needed)){z->age=0;write_ring(l,r,PFX_CAP,z,*a,*b,dec);return;}
     if(!z->age||wrap){z->read=0;z->cycle=0;z->span=clamp(base,8,(float)z->valid-2);}
     ++z->age;
     float swing=(v[5]-25.0f)/100,delta=f==0?(v[2]-25.0f)/100:0;
@@ -150,13 +151,13 @@ static void filter_fx(pfx_full_dsp *s,const uint16_t *v,float *a,float *b,int fi
     float x[2]={*a,*b};float out[2];
     for(unsigned ch=0;ch<2;++ch){
         float y=x[ch];
-        if(mode<3){float lo=filt(&z->f[ch][0],y,pole(f,s->rate));y=mode==0?lo:mode==1?y-lo:lo-filt(&z->f[ch][1],lo,pole(f*0.4f,s->rate));}
-        else if(mode==3){float p=clamp(pole(f,s->rate),0.001f,0.95f);float u=z->f[ch][0];z->f[ch][0]=p*y+(1-p)*u;y=mix(y,u,-v[2]/100.0f);}
+        if(mode<3){float lo=filt(&z->f[ch][0],safe(y-z->f[ch][1]*v[2]*0.008f),pole(f,s->rate));float bp=lo-filt(&z->f[ch][1],lo,pole(f*0.4f,s->rate));y=mode==0?lo:mode==1?y-lo:bp;}
+        else if(mode==3){float u=read_ring(s->lines[4][ch],PFX_SHORT,z,s->rate/f,0);y=safe(y-u*(0.2f+v[2]*0.008f));}
         else if(mode<12){y=bi(&z->bi[ch][0],y);if(mode>=8)y=bi(&z->bi[ch][1],y);}
         else{unsigned poles=mode-10;float u=safe(y-z->f[ch][poles-1]*v[2]*0.018f);for(unsigned j=0;j<poles;++j)u=filt(&z->f[ch][j],u,pole(f,s->rate));y=mode==15?y-u:u;}
         if(v[3]){float va=(bi(&z->bi[ch][2],x[ch])+bi(&z->bi[ch][3],x[ch]))*0.7f,vb=(bi(&z->bi[ch][4],x[ch])+bi(&z->bi[ch][5],x[ch]))*0.7f;y=mix(y,mix(va,vb,v[7]/100.0f),v[3]/100.0f);}
         out[ch]=safe(y);
-    }*a=out[0];*b=out[1];
+    }if(mode==3)write_ring(s->lines[4][0],s->lines[4][1],PFX_SHORT,z,safe(x[0]+out[0]*v[2]*0.005f),safe(x[1]+out[1]*v[2]*0.005f),1);*a=out[0];*b=out[1];
 }
 static void phaser_fx(pfx_full_dsp *s,const uint16_t *v,float bpm,float *a,float *b){
     pfx_fx_state *z=&s->fx[9];z->phase[0]=frac(z->phase[0]+(v[4]+1)*0.25f*bpm/(60*s->rate));
@@ -248,7 +249,8 @@ void full_process(pfx_full_dsp *s,const uint16_t values[PFX_LANES][9],unsigned m
                 case 12:reverb_fx(s,v,&a,&b,active);break;
                 case 13:level_fx(s,v,bpm,&a,&b);break;
             }
-            left[i]=safe(mix(x,a,z->gain));right[i]=safe(mix(y,b,z->gain));
+            if(f==11||f==12){z->gate=slew(z->gate,active?1:0,delta);left[i]=safe(x*(1-z->gate*z->gain)+a*z->gain);right[i]=safe(y*(1-z->gate*z->gain)+b*z->gain);}
+            else {left[i]=safe(mix(x,a,z->gain));right[i]=safe(mix(y,b,z->gain));}
         }
     }
     for(unsigned i=0;i<n;++i){
