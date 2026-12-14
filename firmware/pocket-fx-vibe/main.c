@@ -177,7 +177,7 @@ static const int16_t parameter_id[PFX_LANES][9]={
 };
 static const char *const extras_sounds[]={"BASE","SOFT","HARD","PULSE","DEEP","ALT","USER 1","USER 2","USER 3","USER 4","INIT","EDITED"};
 static const char *const help_rows[]={
-"A / B","Lane / sound (preview when stopped)","DATA","Step or menu item",
+"A / B","Lane / pattern bank; B sound in FX EDIT","DATA","Step or menu item",
 "1-4","FX banks; elsewhere 1/2, wet, BPM","K6 / SHIFT K6","Grid / length 1-64 bars",
 "GRID F1","Pattern bank","LIVE F1","Three-trigger performance",
 "LIVE F3 / F4","Hold paint / erase","LIVE F5","Latch selected FX",
@@ -188,7 +188,9 @@ static const char *const help_rows[]={
 "REC STOP PLAY","Global record and transport","SHIFT PLAY","Start bar 1 on next detected beat",
 "K1 / K2 / K3","Tap / auto BPM / raw MIDI",
 "SHIFT K1","Start bar 1 on confident 4-beat accent","K4 / K5","Bypass / FX editor",
-"F6 / HOME","Retry input / help","RETURN","Close menu or return to performance"
+"F6 / SHIFT F6","Retry input / quiet output test tone",
+"SHIFT K5","Pattern bank from any page",
+"BANK A / B","Group / preset; F3 apply, again close","RETURN","Close menu or return to performance"
 };
 static performance_rack extras_l,extras_r;
 static pfx_full_dsp full;
@@ -200,7 +202,8 @@ typedef struct {uint32_t magic,version,check,valid[PFX_LANES];uint16_t v[PFX_LAN
 static sound_storage sound_bank;
 static unsigned sound_slot[PFX_LANES],menu_index,menu_return,menu_confirm,editor_return,knob_bank,scope_step,fine;
 static unsigned assign[3],last_trigger,trigger_down,trigger_lane[3],paint_mask,erase_mask;
-static unsigned sequence_bars,edit_bar,selected_step;
+static unsigned sequence_bars,edit_bar,selected_step,pattern_id,pattern_dirty;
+static uint32_t tone_request,tone_active;static unsigned tone_left,signal_age;
 static int page,help,local_run,recording,host_inhibit,ready;
 static unsigned raw_held,held,latched,audition,muted,input_retried,shift_down;
 static unsigned preview_mask,preview_frames,phase_follow,previous_run;
@@ -232,7 +235,7 @@ static int enqueue(unsigned kind,unsigned l,unsigned step,unsigned k,uint32_t va
     uint32_t w=__atomic_load_n(&edit_write,__ATOMIC_RELAXED),rd=__atomic_load_n(&edit_read,__ATOMIC_ACQUIRE);
     if(w-rd>=EDIT_QUEUE){storage_status=-2;return 0;}
     edits[w%EDIT_QUEUE]=(edit_command){(uint8_t)kind,(uint8_t)l,(uint8_t)k,(uint16_t)step,value};
-    __atomic_store_n(&edit_write,w+1,__ATOMIC_RELEASE);return 1;
+    __atomic_store_n(&edit_write,w+1,__ATOMIC_RELEASE);if(kind!=CMD_PREVIEW&&kind!=CMD_CANCEL_PREVIEW)pattern_dirty=1;return 1;
 }
 static int detent(float *state,float delta){float a=*state+delta;a=a>32?32:a< -32?-32:a;int n=(int)a;*state=a-n;return n;}
 static unsigned bank_category_for(unsigned id){
@@ -240,9 +243,9 @@ static unsigned bank_category_for(unsigned id){
 }
 static const char *sound_name(unsigned l,unsigned slot){int f=pfx_core[l];return f>=0&&slot<6?pfx_sounds[f][slot].name:extras_sounds[slot<12?slot:11];}
 static const char *input_caption(void){
-    unsigned w=__atomic_load_n(&input_word,__ATOMIC_ACQUIRE);return !(w&4u)?"WAIT":(w&3u)==3u?"STEREO":(w&1u)?"IN 1":(w&2u)?"IN 2":"NO IN";
+    unsigned w=__atomic_load_n(&input_word,__ATOMIC_ACQUIRE);return !(w&4u)?"WAIT":!(w&3u)?"NO IN":!(w&8u)?"SILENT":(w&3u)==3u?"STEREO":(w&1u)?"IN 1":"IN 2";
 }
-static void request_input(void){vibe_input_link(1);vibe_request(VIBE_REQ_AUDIO_INPUT);}
+static void request_input(void){vibe_input_mode(0,VIBE_IN_LINE);vibe_input_mode(1,VIBE_IN_LINE);vibe_input_link(1);vibe_request(VIBE_REQ_AUDIO_INPUT);}
 static unsigned bar_exponent(unsigned b){unsigned e=0;while(b>1){++e;b>>=1;}return e;}
 static void publish(void){
     for(unsigned l=0;l<PFX_LANES;++l)for(unsigned j=0;j<5;++j){unsigned a=knob_get(l,2*j),b=j<4?knob_get(l,2*j+1):0;__atomic_store_n(&published[l][j],a|(b<<16),__ATOMIC_RELEASE);}
@@ -256,6 +259,7 @@ static void set_page(int p){
     if(p!=page){enqueue(CMD_CANCEL_PREVIEW,0,0,0,0);audition=paint_mask=erase_mask=0;trigger_down=0;}
     page=p;storage_status=0;for(unsigned i=0;i<4;++i)knob_delta[i]=0;menu_confirm=0;
 }
+static void open_bank(int back){menu_return=back;menu_index=pattern_id?pattern_id:1;set_page(BANK);}
 static int running(void){return vibe_transport()->has?(vibe_transport()->playing&&!host_inhibit):local_run;}
 static void preview(unsigned fx){if(!recording&&!running())enqueue(CMD_PREVIEW,fx,0,0,0);}
 static void apply_sound(unsigned fx,unsigned slot,int hear){
@@ -330,7 +334,7 @@ static void save_pattern(unsigned k){
     pfx_snapshot *d=&saved[k];pfx_snapshot_init(d,sequence_bars);pfx_snapshot_take(d,&sequence,sequence_bars);
     for(unsigned l=0;l<PFX_LANES;++l)for(unsigned j=0;j<9;++j)d->values[l][j]=knob_get(l,j);
     for(unsigned j=0;j<3;++j)d->assign[j]=assign[j];
-    d->check=pfx_snapshot_hash(d);saved_valid|=1u<<k;cached_valid|=1u<<k;char name[12];slot_name(name,k);
+    d->check=pfx_snapshot_hash(d);saved_valid|=1u<<k;cached_valid|=1u<<k;pattern_id=FACTORY_PATTERNS+k;pattern_dirty=0;char name[12];slot_name(name,k);
     storage_status=vibe_store_write(name,d,sizeof *d)==0?1:-1;menu_confirm=0;
 }
 static void recall_pattern(unsigned id){
@@ -345,7 +349,7 @@ static void recall_pattern(unsigned id){
     for(unsigned k=0;k<3;++k)assign[k]=staging.assign[k];
     /* A user project restores its saved length; factory phrases use the current length. */
     sequence_bars=staging.bars;if(edit_bar>=sequence_bars)edit_bar=sequence_bars-1;
-    publish();__atomic_store_n(&pending,1,__ATOMIC_RELEASE);storage_status=2;
+    pattern_id=id;pattern_dirty=0;muted=0;publish();__atomic_store_n(&pending,1,__ATOMIC_RELEASE);storage_status=2;
 }
 static int length_apply(unsigned b){
     if(!pfx_bars_valid(b))return 0;if(b==sequence_bars)return 1;
@@ -358,7 +362,7 @@ static void transport(int play){
     if(!play){recording=0;held=latched=raw_held=audition=paint_mask=erase_mask=trigger_down=0;}
     if(vibe_transport()->has)vibe_transport_ask_play(play);
 }
-static void record_toggle(void){recording=!recording;if(recording){if(page==GRID)set_page(LIVE);if(!running())transport(1);}}
+static void record_toggle(void){recording=!recording;if(recording){pattern_dirty=1;if(page==GRID)set_page(LIVE);if(!running())transport(1);}}
 static void toggle_cell(void){unsigned l=lane();enqueue(CMD_TOGGLE,l,cursor_step(),0,default_pair(l));}
 static void pad_action(unsigned id,int down,int raw){
     if(!down){if(id<PFX_LANES){if(raw)raw_held&=~(1u<<id);else held&=~(1u<<id);}return;}
@@ -367,7 +371,7 @@ static void pad_action(unsigned id,int down,int raw){
 }
 static const char *soft_name(unsigned k){
     static const char *const soft[][6]={{"BANK","LIVE","STEP","MUTE","EDIT","INPUT"},{"PERFORM","GRID","PAINT","ERASE","LATCH","INPUT"},{"BANK-","SCOPE","AUDIT","BANK+","SOUND","INPUT"},{"CAT","SAVE","APPLY","PREV","NEXT","INPUT"},{"","SAVE","APPLY","PREV","NEXT","INPUT"},{"","","APPLY","PREV","NEXT","INPUT"},{"TRIG 1","TRIG 2","TRIG 3","ASSIGN","LIVE","INPUT"}};
-    if(page==GRID&&k==3&&(muted&(1u<<lane())))return "UNMUTE";if(page==EDIT&&k==1)return scope_step?"STEP":"ALL";return soft[page][k];
+    if(page==BANK&&k==2&&storage_status==2&&menu_index==pattern_id&&!pattern_dirty)return "CLOSE";if(page==GRID&&k==3&&(muted&(1u<<lane())))return "UNMUTE";if(page==EDIT&&k==1)return scope_step?"STEP":"ALL";return soft[page][k];
 }
 static void lights(void){
     unsigned l=lane(),v=__atomic_load_n(&visual_word,__ATOMIC_ACQUIRE),step=v&1023u;int run=(v&1024)!=0;
@@ -380,13 +384,13 @@ static void lights(void){
     vibe_led_button(VB_K2,0x68c8b7,vibe_param_get(P_AUTO)>0.5f?1:0.1f);vibe_led_button(VB_K3,0x88aaff,vibe_param_get(P_RAW_MIDI)>0.5f?1:0.1f);
     vibe_led_button(VB_K4,0xe6a45e,vibe_param_get(P_BYPASS)>0.5f?1:0.1f);vibe_led_button(VB_REC,0xf36b72,recording?1:0.1f);vibe_led_button(VB_PLAY,0x68c8b7,run?1:0.1f);vibe_led_button(VB_STOP,0xf2f2f2,run?0.1f:0.8f);
     for(unsigned i=0;i<5;++i){float level=0.15f;if(page==PERFORM&&i<3)level=(trigger_down&(1u<<i))?1:0.25f;else if(page==GRID&&i==2&&(bits&(1u<<selected_step)))level=1;else if(page==LIVE&&((i==2&&paint_mask)||(i==3&&erase_mask)||(i==4&&latched)))level=1;else if(page==EDIT&&i==2&&audition)level=1;vibe_led_button(VB_F1+i,page==PERFORM&&i<3?colors[assign[i]]:colors[l],level);}
-    vibe_led_button(VB_F6,0x68c8b7,(__atomic_load_n(&input_word,__ATOMIC_ACQUIRE)&3u)?0.2f:1);
+    vibe_led_button(VB_F6,0x68c8b7,(__atomic_load_n(&input_word,__ATOMIC_ACQUIRE)&8u)?0.2f:1);
 }
 void vibe_on_init(float rate){
     sr=rate;ready=rack_init(&extras_l,rate)&&rack_init(&extras_r,rate);full_init(&full,rate);tempo_init(&detector,rate);
     tempo_view=1200;clock_bpm=120;tap_frame=0;page=LIVE;help=local_run=recording=host_inhibit=0;raw_held=held=latched=audition=paint_mask=erase_mask=trigger_down=0;
     local_step=0;previous_run=shift_down=0;phase_reset=input_word=mute_word=activity_word=visual_word=0;preview_mask=preview_frames=phase_follow=0;edit_write=edit_read=meters_word=pending=0;meter_in=meter_out=0;muted=input_retried=0;
-    sequence_bars=2;edit_bar=selected_step=0;last_audio_step=0;menu_index=menu_confirm=knob_bank=scope_step=fine=0;menu_return=GRID;editor_return=LIVE;storage_status=0;
+    sequence_bars=2;edit_bar=selected_step=pattern_id=pattern_dirty=0;tone_request=tone_active=tone_left=0;signal_age=(unsigned)rate;last_audio_step=0;menu_index=menu_confirm=knob_bank=scope_step=fine=0;menu_return=GRID;editor_return=LIVE;storage_status=0;
     assign[0]=9;assign[1]=13;assign[2]=2;last_trigger=0;
     for(unsigned i=0;i<3;++i)discrete_delta[i]=0;for(unsigned i=0;i<4;++i)knob_delta[i]=0;
     pfx_sequence_clear(&sequence);vibe_params(params,P_COUNT);vibe_param_groups(groups);
@@ -397,9 +401,10 @@ void vibe_on_event(const vibe_event *e){
     if(e->type==VIBE_EV_BUTTON&&e->id==VB_SHIFT){shift_down=e->down;return;}
     int explicit_input=e->type==VIBE_EV_BUTTON&&e->down&&e->id==VB_F6;
     int gesture=((e->type==VIBE_EV_BUTTON||e->type==VIBE_EV_PAD||e->type==VIBE_EV_KEY)&&e->down)||(e->type==VIBE_EV_ENCODER&&e->value!=0)||(e->type==VIBE_EV_TOUCH&&e->id==VIBE_TOUCH_DOWN);
-    if(!explicit_input&&gesture&&!input_retried&&(!(__atomic_load_n(&input_word,__ATOMIC_ACQUIRE)&3u)||!(__atomic_load_n(&meters_word,__ATOMIC_ACQUIRE)&255u))){input_retried=1;request_input();}
+    unsigned input_state=__atomic_load_n(&input_word,__ATOMIC_ACQUIRE);if(input_state&8u)input_retried=0;
+    if(!explicit_input&&gesture&&!input_retried&&!(input_state&8u)){input_retried=1;request_input();}
     if(e->type==VIBE_EV_TRANSPORT&&e->id==VIBE_TRANSPORT_PLAY){local_run=e->down!=0;host_inhibit=0;if(!local_run){recording=0;raw_held=held=latched=audition=paint_mask=erase_mask=trigger_down=0;}enqueue(CMD_CANCEL_PREVIEW,0,0,0,0);publish();return;}
-    if(explicit_input){input_retried=1;request_input();lights();return;}
+    if(explicit_input){if(shift_down)__atomic_store_n(&tone_request,1,__ATOMIC_RELEASE);else{input_retried=1;request_input();}lights();return;}
     if(e->type==VIBE_EV_BUTTON&&!e->down){
         if(e->id>=VB_F1&&e->id<=VB_F3)trigger_down&=~(1u<<(e->id-VB_F1));
         if(e->id==VB_F3)paint_mask=0;if(e->id==VB_F4)erase_mask=0;publish();lights();return;
@@ -421,7 +426,7 @@ void vibe_on_event(const vibe_event *e){
     if(e->type==VIBE_EV_PARAM){
         if(e->id==P_RAW_MIDI&&vibe_param_get(P_RAW_MIDI)<0.5f)raw_held=0;
         if(e->id==P_LANE){knob_bank=0;audition=0;}
-        for(unsigned l=0;l<PFX_LANES;++l)for(unsigned k=0;k<9;++k)if(parameter_id[l][k]==e->id){unsigned v=knob_get(l,k);if(v!=observed[l][k]){observed[l][k]=v;sound_slot[l]=11;if(k<2)enqueue(CMD_ALL_KNOB,l,0,k,v);}}
+        for(unsigned l=0;l<PFX_LANES;++l)for(unsigned k=0;k<9;++k)if(parameter_id[l][k]==e->id){unsigned v=knob_get(l,k);if(v!=observed[l][k]){observed[l][k]=v;sound_slot[l]=11;pattern_dirty=1;if(k<2)enqueue(CMD_ALL_KNOB,l,0,k,v);}}
         publish();lights();return;
     }
     if(help)return;
@@ -434,13 +439,14 @@ void vibe_on_event(const vibe_event *e){
     if(page==BANK||page==SOUNDS||page==LENGTH){
         int max=page==BANK?FACTORY_PATTERNS+31:page==SOUNDS?10:6,move=0;
         if(e->type==VIBE_EV_ENCODER&&(e->id==VE_DATA||e->id==VE_B))move=detent(&discrete_delta[2],e->value);
+        if(page==BANK&&e->type==VIBE_EV_ENCODER&&e->id==VE_A){int n=detent(&discrete_delta[0],e->value);if(n){int cat=(int)bank_category_for(menu_index)+n;while(cat<0)cat+=BANK_CATEGORIES;menu_index=bank_categories[(unsigned)cat%BANK_CATEGORIES].first;menu_confirm=0;storage_status=0;}}
         if(e->type==VIBE_EV_BUTTON&&e->down){
             if(e->id==VB_RETURN)set_page(menu_return);
             else if(e->id==VB_K6){if(shift_down){menu_return=GRID;menu_index=bar_exponent(sequence_bars);set_page(LENGTH);}else set_page(GRID);}
-            else if(e->id==VB_K5){editor_return=menu_return==EDIT?editor_return:menu_return;set_page(EDIT);preview(l);}
+            else if(e->id==VB_K5){if(shift_down){open_bank(menu_return);}else{editor_return=menu_return==EDIT?editor_return:menu_return;set_page(EDIT);preview(l);}}
             else if(e->id==VB_F1&&page==BANK){unsigned cat=bank_category_for(menu_index);menu_index=bank_categories[(cat+1)%BANK_CATEGORIES].first;menu_confirm=0;}
             else if(e->id==VB_F4)move=-1;else if(e->id==VB_F5)move=1;
-            else if(e->id==VB_F3){if(page==BANK)recall_pattern(menu_index);else if(page==SOUNDS)apply_sound(l,menu_index,1);else if(length_apply(1u<<menu_index))set_page(menu_return);menu_confirm=0;}
+            else if(e->id==VB_F3){if(page==BANK){if(storage_status==2&&menu_index==pattern_id&&!pattern_dirty)set_page(menu_return);else recall_pattern(menu_index);}else if(page==SOUNDS)apply_sound(l,menu_index,1);else if(length_apply(1u<<menu_index))set_page(menu_return);menu_confirm=0;}
             else if(e->id==VB_F2){if(page==SOUNDS)save_sound(l,menu_index);else if(page==BANK&&menu_index>=FACTORY_PATTERNS)save_pattern(menu_index-FACTORY_PATTERNS);}
         }
         if(move){menu_index=(unsigned)bound((float)((int)menu_index+move),max);menu_confirm=0;storage_status=0;}
@@ -448,7 +454,7 @@ void vibe_on_event(const vibe_event *e){
     }
     if(e->type==VIBE_EV_ENCODER){
         if(e->id==VE_A){unsigned next=(unsigned)bound((float)((int)l+detent(&discrete_delta[0],e->value)),PFX_LANES-1);if(next!=l){audition=0;knob_bank=0;enqueue(CMD_CANCEL_PREVIEW,0,0,0,0);vibe_param_set(P_LANE,next);}}
-        else if(e->id==VE_B)choose_sound(l,detent(&discrete_delta[1],e->value));
+        else if(e->id==VE_B){int n=detent(&discrete_delta[1],e->value);if(page==EDIT)choose_sound(l,n);else if(n){open_bank(page);if(pattern_id)menu_index=(unsigned)bound((float)((int)menu_index+n),FACTORY_PATTERNS+31);}}
         else if(e->id==VE_DATA)selected_step=(unsigned)bound((float)((int)selected_step+detent(&discrete_delta[2],e->value)),15);
         else if(e->id>=VE_1&&e->id<=VE_4){
             unsigned k=e->id-VE_1;
@@ -462,13 +468,13 @@ void vibe_on_event(const vibe_event *e){
         int x=VIBE_TOUCH_X(e),y=VIBE_TOUCH_Y(e);if(y>=58&&y<198&&x>=8&&x<470){unsigned first=l<10?0:l-9;unsigned next=first+(unsigned)(y-58)/14;vibe_param_set(P_LANE,next);if(x>=86){selected_step=(unsigned)(x-86)/24;toggle_cell();}}
     }else if(e->type==VIBE_EV_BUTTON&&e->down){
         if(e->id==VB_K6){if(shift_down){menu_return=page;menu_index=bar_exponent(sequence_bars);set_page(LENGTH);}else set_page(GRID);}
-        else if(e->id==VB_K5){if(page!=EDIT)editor_return=page;set_page(EDIT);preview(l);}
+        else if(e->id==VB_K5){if(shift_down)open_bank(page);else{if(page!=EDIT)editor_return=page;set_page(EDIT);preview(l);}}
         else if(e->id==VB_RETURN){set_page(page==EDIT?editor_return:LIVE);}
         else if(e->id==VB_OCT_DOWN||e->id==VB_OCT_UP){
             int d=e->id==VB_OCT_UP?1:-1;if(shift_down||sequence_bars==1)enqueue(d>0?CMD_ROTATE_RIGHT:CMD_ROTATE_LEFT,l,edit_bar,0,0);else edit_bar=(edit_bar+sequence_bars+d)%sequence_bars;
         }else if(e->id==VB_LEFT){if(selected_step)--selected_step;}else if(e->id==VB_RIGHT){if(selected_step<15)++selected_step;}
         else if(page==GRID){
-            if(e->id==VB_F1){menu_return=GRID;menu_index=shift_down?bar_exponent(sequence_bars):1;set_page(shift_down?LENGTH:BANK);}
+            if(e->id==VB_F1){if(shift_down){menu_return=GRID;menu_index=bar_exponent(sequence_bars);set_page(LENGTH);}else open_bank(GRID);}
             else if(e->id==VB_F2)set_page(LIVE);
             else if(e->id==VB_F3||e->id==VB_DATA_PUSH||e->id==VB_ENTER)toggle_cell();
             else if(e->id==VB_F4)muted^=1u<<l;
@@ -479,8 +485,8 @@ void vibe_on_event(const vibe_event *e){
             else if(e->id==VB_F4){erase_mask=1u<<l;if(!paint_mask)enqueue(CMD_ERASE,l,0,0,0);}
             else if(e->id==VB_F5||e->id==VB_DATA_PUSH){latched^=1u<<l;if(recording&&(latched&(1u<<l)))enqueue(CMD_TAP,l,0,0,default_pair(l));}
         }else if(page==PERFORM){
-            if(e->id>=VB_F1&&e->id<=VB_F3){unsigned k=e->id-VB_F1;last_trigger=k;if(shift_down)assign[k]=l;else{trigger_lane[k]=assign[k];trigger_down|=1u<<k;if(recording)enqueue(CMD_TAP,assign[k],0,0,default_pair(assign[k]));}}
-            else if(e->id==VB_F4)assign[last_trigger]=l;else if(e->id==VB_F5)set_page(LIVE);
+            if(e->id>=VB_F1&&e->id<=VB_F3){unsigned k=e->id-VB_F1;last_trigger=k;if(shift_down){assign[k]=l;pattern_dirty=1;}else{trigger_lane[k]=assign[k];trigger_down|=1u<<k;if(recording)enqueue(CMD_TAP,assign[k],0,0,default_pair(assign[k]));}}
+            else if(e->id==VB_F4){assign[last_trigger]=l;pattern_dirty=1;}else if(e->id==VB_F5)set_page(LIVE);
         }else if(page==EDIT){
             if(e->id==VB_F1)knob_bank=(knob_bank+editor_banks(l)-1)%editor_banks(l);
             else if(e->id==VB_F4)knob_bank=(knob_bank+1)%editor_banks(l);
@@ -513,7 +519,7 @@ void vibe_on_audio(const float *in,float *l,float *r,int frames){
     previous_run=running;
     double rate=(sr>0&&sr<400000)?sr:48000;
     const float *in2=vibe_input(1);
-    __atomic_store_n(&input_word,4u|(in?1u:0)|(in2?2u:0),__ATOMIC_RELEASE);
+    unsigned channels=(in?1u:0)|(in2?2u:0);
     if(!in)in=in2;
     float mixed[VIBE_MAX_BLOCK];
     if(in2&&in){for(int i=0;i<frames;++i)mixed[i]=0.5f*in[i]+0.5f*in2[i];}
@@ -564,6 +570,8 @@ void vibe_on_audio(const float *in,float *l,float *r,int frames){
     }
     __atomic_store_n(&edit_read,rd,__ATOMIC_RELEASE);
     float pin=0,pout=0;unsigned active_mask=0;
+    if(__atomic_exchange_n(&tone_request,0,__ATOMIC_ACQ_REL))tone_left=(unsigned)(rate*0.5);
+    unsigned tone_total=(unsigned)(rate*0.5);
     for(int off=0;off<frames;){
         unsigned n=(unsigned)(frames-off);
         if(n>PD_BLOCK)n=PD_BLOCK;
@@ -595,7 +603,7 @@ void vibe_on_audio(const float *in,float *l,float *r,int frames){
         rack_process(&extras_r,words,mask&~PFX_CORE_MASK,255,(float)bpm,dry_r,r+off,scratch,n);
         int wrap=running&&step==0&&last_audio_step!=0;last_audio_step=step;
         full_process(&full,step_values,mask,(float)bpm,dry_l,dry_r,l+off,r+off,n,mix/255.0f,wrap);
-        for(unsigned j=0;j<n;++j){float a=in?in[off+j]:0,b=l[off+j];a=a<0?-a:a;b=b<0?-b:b;if(in2){float v=in2[off+j];if(v<0)v=-v;if(v>a)a=v;}float rv=r[off+j];if(rv<0)rv=-rv;if(rv>b)b=rv;if(a>pin)pin=a;if(b>pout)pout=b;}
+        for(unsigned j=0;j<n;++j){if(tone_left){unsigned age=tone_total-tone_left;float fade=bound((float)age/(float)(rate*0.015),1)*bound((float)tone_left/(float)(rate*0.015),1);float ph=440.0f*age/(float)rate;ph-=(unsigned)ph;l[off+j]=r[off+j]=0.04f*fade*vd_sin(ph);--tone_left;}float a=in?in[off+j]:0,b=l[off+j];a=a<0?-a:a;b=b<0?-b:b;if(in2){float v=in2[off+j];if(v<0)v=-v;if(v>a)a=v;}float rv=r[off+j];if(rv<0)rv=-rv;if(rv>b)b=rv;if(a>pin)pin=a;if(b>pout)pout=b;}
         if(running)position+=increment*n;
         off+=(int)n;
     }
@@ -604,6 +612,10 @@ void vibe_on_audio(const float *in,float *l,float *r,int frames){
     float decay=1.0f-(float)frames/(float)(rate*0.25);if(decay<0)decay=0;
     meter_in=pin>meter_in*decay?pin:meter_in*decay;meter_out=pout>meter_out*decay?pout:meter_out*decay;
     unsigned mi=(unsigned)(bound(meter_in,1)*255),mo=(unsigned)(bound(meter_out,1)*255);
+    if(pin>0.00005f)signal_age=0;else if(signal_age<(unsigned)rate)signal_age+=(unsigned)frames;
+    if(pin>0.00005f&&!mi)mi=1;
+    __atomic_store_n(&input_word,4u|channels|((channels&&signal_age<(unsigned)(rate*0.5))?8u:0),__ATOMIC_RELEASE);
+    __atomic_store_n(&tone_active,tone_left!=0,__ATOMIC_RELEASE);
     __atomic_store_n(&meters_word,mi|(mo<<8),__ATOMIC_RELEASE);
     __atomic_store_n(&visual_word,step|(running?1024u:0)|(host?2048u:0)|(phase_follow&&phase_ok?4096u:0)|(running&&position<0?8192u:0),__ATOMIC_RELEASE);
 }
@@ -641,6 +653,8 @@ static const char *fmt_value(unsigned l,unsigned k,unsigned v,char *b){
     if(is_hz){int off=f==6||f==11||f==12;if(off&&!v)return "OFF";unsigned idx=v-(off?1:0);float freq=20;for(unsigned i=0;i<idx;++i)freq*=1.014545335f;if(f==3&&v==383)freq=5000;if(idx==479)freq=20000;return vg_itoa((int)(freq+0.5f),b);}
     return vg_itoa(v,b);
 }
+static const char *pattern_name(unsigned id,char *b){if(id<FACTORY_PATTERNS)return bank_records[id].name;b[0]='U';b[1]='S';b[2]='E';b[3]='R';b[4]=' ';unsigned n=id-FACTORY_PATTERNS+1;b[5]='0'+n/10;b[6]='0'+n%10;b[7]=0;return b;}
+static void preset_strip(int y,uint32_t color){char b[12];vg_rect(8,y,464,12,0x29343e);vg_text(bank_categories[bank_category_for(pattern_id)].name,12,y+1,VG_SMALL,color,0);vg_text(pattern_name(pattern_id,b),127,y+1,VG_SMALL,0xf2f2f2,0);if(pattern_dirty)vg_text("*",455,y+1,VG_SMALL,0xe6a45e,0);}
 static void soft_draw(uint32_t color){for(unsigned i=0;i<6;++i){vg_rect(i*80+1,282,78,37,0x29343e);vg_text(soft_name(i),i*80+6,293,VG_SMALL,color,0);}}
 static void dial(int x,int y,int enc,const char *label,const char *value,float norm,uint32_t color){
     vg_rect(x,y,108,66,0x202830);vg_text(label,x+5,y+4,VG_SMALL,0xc0c9d1,0);vg_circle(x+22,y+40,15,0x39464e);
@@ -652,25 +666,27 @@ void vibe_on_draw(uint16_t *fb){
     unsigned l=lane(),v=__atomic_load_n(&visual_word,__ATOMIC_ACQUIRE),step=v&1023u,active=__atomic_load_n(&activity_word,__ATOMIC_ACQUIRE);
     uint32_t color=colors[l];vg_clear(0x14191e);vg_rect(0,0,480,3,color);
     if(page==BANK||page==SOUNDS||page==LENGTH){
-        vg_text(page==BANK?"PATTERN BANK":page==SOUNDS?"FX SOUND BANK":"SEQUENCE LENGTH",10,8,VG_BIG,0xf2f2f2,0);
+        vg_text(page==BANK?"MULTI-FX PRESETS":page==SOUNDS?"FX SOUND BANK":"SEQUENCE LENGTH",10,8,VG_BIG,0xf2f2f2,0);
         vg_text(page==BANK?bank_categories[bank_category_for(menu_index)].name:page==SOUNDS?labels[l]:"BARS",10,40,VG_MED,color,0);
-        unsigned total=page==BANK?FACTORY_PATTERNS+32:page==SOUNDS?11:7,start=menu_index>3?menu_index-3:0;if(start+7>total)start=total-7;
-        for(unsigned row=0;row<7;++row){unsigned k=start+row;int y=66+row*28;char num[12],val[12];
+        unsigned total=page==BANK?FACTORY_PATTERNS+32:page==SOUNDS?11:7,rows=page==BANK?5:7,start=menu_index>rows/2?menu_index-rows/2:0;if(start+rows>total)start=total-rows;
+        if(page==BANK){char pos[12],name[12];unsigned cat=bank_category_for(menu_index);vg_text(vg_itoa(menu_index-bank_categories[cat].first+1,pos),400,40,VG_MED,color,0);vg_text(pattern_name(menu_index,name),10,64,VG_MED,0xf2f2f2,0);char count[12];if(menu_index<FACTORY_PATTERNS){vg_text(vg_itoa(bank_records[menu_index].count,count),386,64,VG_MED,color,0);vg_text("FX",414,64,VG_SMALL,color,0);}vg_text("A GROUP / B PRESET",10,87,VG_SMALL,0x9caab5,0);}
+        for(unsigned row=0;row<rows;++row){unsigned k=start+row;int y=(page==BANK?101:66)+row*28;char num[12],val[12];
             const char *name=page==SOUNDS?sound_name(l,k):page==LENGTH?vg_itoa(1u<<k,val):k<FACTORY_PATTERNS?bank_records[k].name:"USER";
             vg_rect(10,y,460,26,k==menu_index?0x35434d:0x202830);
             vg_text(vg_itoa(page==BANK&&k>=FACTORY_PATTERNS?k-FACTORY_PATTERNS+1:k+1,num),18,y+4,VG_MED,0xaab9c5,0);
             vg_text(name,67,y+4,VG_MED,k==menu_index?color:0xe6edf2,0);
             int empty=page==SOUNDS?k>=6&&k<=9&&!(sound_bank.valid[l]&(1u<<(k-6))):page==BANK&&k>=FACTORY_PATTERNS&&!(saved_valid&(1u<<(k-FACTORY_PATTERNS)));
-            if(empty)vg_text("EMPTY",380,y+5,VG_SMALL,0x82919c,0);
+            if(empty)vg_text("EMPTY",380,y+5,VG_SMALL,0x82919c,0);else if(page==BANK&&k==pattern_id)vg_text("ACTIVE",400,y+5,VG_SMALL,0x68c8b7,0);
         }
-        vg_text(storage_message(),10,264,VG_SMALL,color,0);soft_draw(0xf2f2f2);vibe_link_page(page==BANK?"BANK":page==SOUNDS?"SOUNDS":"LENGTH");lights();return;
+        if(page==BANK)preset_strip(245,color);
+        vg_text(page==BANK&&storage_status==2&&!running()?"APPLIED - PRESS PLAY TO HEAR":storage_message(),10,264,VG_SMALL,color,0);soft_draw(0xf2f2f2);vibe_link_page(page==BANK?"BANK":page==SOUNDS?"SOUNDS":"LENGTH");lights();return;
     }
     const char *title=page==GRID?"PATTERN":page==LIVE?"LIVE":page==PERFORM?"PERFORM":"FX EDIT";
     vg_text("POCKET FX",10,8,VG_BIG,0xf2f2f2,0);vg_text(title,160,7,VG_MED,color,0);vibe_link_page(title);
     unsigned tv=__atomic_load_n(&tempo_view,__ATOMIC_ACQUIRE),tm=tv>>16;float effective=(tv&65535u)/10.0f;char bpmstr[16];
     vg_text(vg_ftoa(effective,1,bpmstr),150,25,VG_MED,0xf2f2f2,0);vg_text(tm==5?"HOST":tm==4?"HOLD":tm==3?"FALLBACK":tm==2?"PRIMARY":tm==1?"SEARCH":"MAN",210,25,VG_SMALL,tm==2||tm==3?0x68c8b7:0x9caab5,0);
     vg_text(!ready?"DRY ONLY":(v&2048)?"HOST":(v&8192)?"ARM":(v&4096)?"SYNC":(v&1024)?"RUN":"STOP",395,12,VG_MED,0xb9c9d2,0);
-    vg_text(input_caption(),395,28,VG_SMALL,0x68c8b7,0);vg_text(vibe_param_get(P_BYPASS)>0.5f?"BYPASS":active?"FX ON":"DRY",395,44,VG_SMALL,active?0x68c8b7:0x9caab5,0);
+    vg_text(__atomic_load_n(&tone_active,__ATOMIC_ACQUIRE)?"TEST OUT":input_caption(),395,28,VG_SMALL,(__atomic_load_n(&input_word,__ATOMIC_ACQUIRE)&8u)?0x68c8b7:0xe6a45e,0);vg_text(vibe_param_get(P_BYPASS)>0.5f?"BYPASS":active?"FX ON":"DRY",395,44,VG_SMALL,active?0x68c8b7:0x9caab5,0);
     unsigned meters=__atomic_load_n(&meters_word,__ATOMIC_ACQUIRE);vg_text("IN",276,7,VG_SMALL,0x9caab5,0);vg_text("OUT",276,22,VG_SMALL,0x9caab5,0);
     vg_rect(304,10,66,7,0x29343e);vg_rect(304,25,66,7,0x29343e);vg_rect(304,10,66*(meters&255u)/255,7,0x68c8b7);vg_rect(304,25,66*((meters>>8)&255u)/255,7,0xe6a45e);
     if(recording)vg_circle(150,16,4,0xf36b72);
@@ -686,7 +702,7 @@ void vibe_on_draw(uint16_t *fb){
         for(unsigned j=0;j<3;++j){int x=10+j*155;unsigned a=assign[j];vg_rect(x,72,148,132,trigger_down&(1u<<j)?colors[a]:0x29343e);
             char n[8];vg_text(vg_itoa(j+1,n),x+10,84,VG_BIG,trigger_down&(1u<<j)?0x14191e:colors[a],0);vg_text(labels[a],x+10,128,VG_MED,trigger_down&(1u<<j)?0x14191e:0xf2f2f2,0);vg_text(j==last_trigger?"ASSIGN":"HOLD",x+10,170,VG_SMALL,0x9caab5,0);}
         vg_text("SHIFT + F1-3 ASSIGNS SELECTED LANE",10,210,VG_SMALL,0x9caab5,0);
-        vg_text(labels[l],10,235,VG_BIG,color,0);
+        vg_text(labels[l],10,235,VG_BIG,color,0);preset_strip(264,color);
     }else{
         unsigned first=l<10?0:l-9;
         for(unsigned beat=0;beat<4;++beat){char b[8];vg_text(vg_itoa(beat+1,b),87+beat*96,44,VG_SMALL,0x9caab5,0);}
@@ -696,12 +712,13 @@ void vibe_on_draw(uint16_t *fb){
                 if(i==l&&k==selected_step&&page==GRID){vg_rect(x,y,20,1,0xffffff);vg_rect(x,y+12,20,1,0xffffff);}
                 if((v&1024)&&step/16==edit_bar&&k==(step&15))vg_rect(x+8,y+2,4,10,0xffffff);}
             if(active&(1u<<i))vg_rect(77,y+1,5,11,colors[i]);}
+        preset_strip(198,color);
         char a[16],b[16],c[16],d[16];unsigned av=knob_get(l,0),bv=knob_get(l,1);float mix=vibe_param_get(P_MIX);
         dial(9,210,VE_1,pfx_knobs[l][0].name,fmt_value(l,0,av,a),(float)av/pfx_knobs[l][0].max,color);
         dial(126,210,VE_2,pfx_knobs[l][1].name,fmt_value(l,1,bv,b),(float)bv/pfx_knobs[l][1].max,color);
         dial(243,210,VE_3,"Master wet",vg_ftoa(mix,0,c),mix/100,color);dial(360,210,VE_4,"BPM",vg_ftoa(effective,1,d),bound(effective-40,200)/200,color);
     }
-    vibe_link_encoder(VE_A,"Lane",labels[l]);vibe_link_encoder(VE_B,"Sound",sound_name(l,sound_slot[l]));char stepstr[12];vibe_link_encoder(VE_DATA,"Step",vg_itoa(selected_step+1,stepstr));
-    vibe_led_ring(VE_A,(float)l/(PFX_LANES-1),0);vibe_led_ring(VE_B,(float)sound_slot[l]/11,0);vibe_led_ring(VE_DATA,selected_step/15.0f,0);
+    vibe_link_encoder(VE_A,"Lane",labels[l]);char pn[12];vibe_link_encoder(VE_B,page==EDIT?"Sound":"Preset",page==EDIT?sound_name(l,sound_slot[l]):pattern_name(pattern_id,pn));char stepstr[12];vibe_link_encoder(VE_DATA,"Step",vg_itoa(selected_step+1,stepstr));
+    vibe_led_ring(VE_A,(float)l/(PFX_LANES-1),0);vibe_led_ring(VE_B,page==EDIT?(float)sound_slot[l]/11:(float)pattern_id/(FACTORY_PATTERNS+31),0);vibe_led_ring(VE_DATA,selected_step/15.0f,0);
     soft_draw(0xf2f2f2);lights();
 }

@@ -63,13 +63,16 @@ try{
             ctl.lpOut={send:m=>sent.push(Array.from(m))};ctl.lpMode(1);
             async function led(){const f=await frame();ctl.lastLed=-1000;ctl.lights(f.leds,f.padx);return {pad0:new Float32Array(f.leds)[16],rgb:ctl.lpState.get(81),sent:sent.slice(),values:f.pv};}
             window.h={button,enc,param,ev,frame,led,delay,events,sent,errors,ctl,flush:async()=>{await writes;return read();},
-                rms:()=>{const d=new Float32Array(analyser.fftSize);analyser.getFloatTimeDomainData(d);return Math.sqrt(d.reduce((a,b)=>a+b*b,0)/d.length);}};
+                inputGain:v=>amp.gain.setValueAtTime(v,ctx.currentTime),rms:()=>{const d=new Float32Array(analyser.fftSize);analyser.getFloatTimeDomainData(d);return Math.sqrt(d.reduce((a,b)=>a+b*b,0)/d.length);}};
             return {sdk:r.sdk,sampleRate:r.sampleRate,state:ctx.state};
         });
     }
     const result=await boot();assert.equal(result.sampleRate,48000);assert.equal(result.state,'running');
     const before=await page.evaluate(async()=>{await h.delay(400);return h.rms()});
     assert(before>0.15&&before<0.30,'actual browser dry RMS '+before);
+    const reconnect=await page.evaluate(async()=>{h.inputGain(0);await h.delay(600);const silent=h.rms();h.button(5);h.inputGain(0.31);await h.delay(300);const restored=h.rms();h.inputGain(0);await h.delay(600);h.ev(3,6,1);h.button(5);h.ev(3,6,0);await h.delay(150);const test=h.rms();await h.delay(600);const after=h.rms();h.inputGain(0.31);await h.delay(250);return {silent,restored,test,after};});
+    assert(reconnect.silent<0.001&&reconnect.restored>0.15&&reconnect.test>0.015&&reconnect.after<0.001,JSON.stringify(reconnect));
+    console.log('Actual worklet silent input recovery and explicit output test PASS',JSON.stringify(reconnect));
     const controller=await page.evaluate(async()=>{
         h.param(20,0);h.param(0,0);h.param(2,12);h.param(3,10);
         let a=await h.led();

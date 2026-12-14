@@ -152,3 +152,20 @@ for(const rate of rates){
     assert(first>=502000&&first<=506000,`quantized launch: first processed block at ${first}`);
     console.log(`Quantized next-beat launch error ${((first-504000)/48).toFixed(2)} ms PASS`);
 }
+
+/* Direct multi-FX bank access from LIVE. */
+{
+    const h=host(48000);
+    h.param(20,0);h.param(18,128);h.block(256,true);
+    h.enc(5,1);h.block(256,true);h.button(2);h.block(256,true);
+    assert.equal(h.get(23),6,'GLITCH recipe loads LOOP state');
+    assert.equal(h.get(2),6,'GLITCH recipe loads CRUSH state');
+    assert.equal(h.get(6),250,'GLITCH recipe loads FILTER state');
+    h.button(2);h.block(256,true);h.button(23);
+    let diff=0;for(let i=0;i<750;++i)diff+=h.block(256,true);
+    assert(diff>0.1,'multi-lane recipe processes audio');
+    h.event(6,1);h.button(14);h.event(6,0);h.block(256,true);
+    h.enc(4,1);h.block(256,true);h.button(2);h.block(256,true);
+    assert.notEqual(h.get(6),250,'group change recalls different settings');
+    console.log('Direct B pattern browser, multi-lane recall, group navigation and running playback PASS');
+}
