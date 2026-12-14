@@ -125,3 +125,30 @@ for(const rate of rates){
     assert(Math.abs(a-b)>0.001,'VINYL SLOPE independently changes output at neutral CURVE');
     console.log('VINYL independent SLOPE / CURVE PASS');
 }
+
+/* Dense native processing: all 19 lanes active across a complete bar, with
+   variable input levels, independent stereo, and optional host transport. */
+for(const rate of rates){
+    const h=host(rate,new Map(),(n,r,c)=>0.77*Math.sin(n*(c?0.043:0.067))+0.17*Math.sin(n*0.13));
+    h.param(20,0);h.param(18,128);h.button(15);
+    for(let i=0;i<19;++i){h.param(0,i);h.button(2);h.block(256,true);}
+    for(let i=0;i<Math.ceil(rate/256);++i)h.block(256,true);
+    const dv=new DataView(h.x.memory.buffer),tp=h.x.vibe_wasm_transport();
+    dv.setInt32(tp,1,true);dv.setInt32(tp+4,1,true);dv.setFloat32(tp+8,128,true);dv.setInt32(tp+12,4,true);dv.setInt32(tp+16,4,true);dv.setFloat64(tp+24,0,true);h.button(23);
+    let times=[],diff=0;
+    for(let i=0;i<Math.ceil(rate*2/128);++i){let start=performance.now();diff+=h.block(128,true);times.push(performance.now()-start);}
+    assert(diff>0.001);times.sort((a,b)=>a-b);
+    console.log(`Dense 19 lanes ${rate} Hz: bounded stereo PASS; JS inclusive p99 ${times[Math.floor(times.length*0.99)].toFixed(3)} ms, block budget ${(128000/rate).toFixed(3)} ms`);
+    h.button(22);h.button(13);for(let i=0;i<10;++i)h.block(256,true);assert.equal(h.block(128,true),0);
+}
+/* Quantized local launch: a steady annotated 120 BPM pulse train, first step
+   painted, launch at 10.25s. No partially played first step. */
+{
+    const h=host(48000,new Map(),(n,r,c)=>{let age=(n%24000)/r;return 0.13*Math.sin(n*0.051)+(age<0.08?0.65*Math.exp(-age*45)*Math.sin(age*408):0);});
+    h.param(0,0);h.param(2,12);h.param(3,10);h.button(15);h.button(2);
+    let pos=0;while(pos<492000){let n=Math.min(128,492000-pos);h.block(n,true);pos+=n;}
+    h.event(6,1);h.button(23);h.event(6,0);
+    let first=-1;while(pos<509000){let d=h.block(128,true);if(d>0.0001&&first<0)first=pos;pos+=128;}
+    assert(first>=502000&&first<=506000,`quantized launch: first processed block at ${first}`);
+    console.log(`Quantized next-beat launch error ${((first-504000)/48).toFixed(2)} ms PASS`);
+}

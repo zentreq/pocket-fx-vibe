@@ -185,8 +185,9 @@ static const char *const help_rows[]={
 "EDIT F3 / F5","Audition / sound browser","PERFORM F1-3","Hold triggers, SHIFT assigns",
 "PERFORM F4","Assign last trigger to selected lane","BANK/SOUND F3","Apply",
 "BANK/SOUND F2","Save user slot, twice to overwrite","- / +","Bar; SHIFT rotates lane",
-"REC STOP PLAY","Global record and transport","SHIFT PLAY","Align local bar to detected beat",
-"K1 / K2 / K3","Tap / auto BPM / raw MIDI","K4 / K5","Bypass / FX editor",
+"REC STOP PLAY","Global record and transport","SHIFT PLAY","Start bar 1 on next detected beat",
+"K1 / K2 / K3","Tap / auto BPM / raw MIDI",
+"SHIFT K1","Start bar 1 on confident 4-beat accent","K4 / K5","Bypass / FX editor",
 "F6 / HOME","Retry input / help","RETURN","Close menu or return to performance"
 };
 static performance_rack extras_l,extras_r;
@@ -426,7 +427,7 @@ void vibe_on_event(const vibe_event *e){
     if(help)return;
     unsigned l=lane();
     if(e->type==VIBE_EV_BUTTON&&e->down){
-        if(e->id==VB_K1){uint64_t now=vibe_frames();if(tap_frame&&now>tap_frame){float bpm=60*sr/(float)(now-tap_frame);if(bpm>=40&&bpm<=240){vibe_param_set(P_AUTO,0);vibe_param_set(P_TEMPO,bpm);}}tap_frame=now;publish();lights();return;}
+        if(e->id==VB_K1){if(shift_down&&!vibe_transport()->has){__atomic_store_n(&phase_reset,2,__ATOMIC_RELEASE);transport(1);publish();lights();return;}uint64_t now=vibe_frames();if(tap_frame&&now>tap_frame){float bpm=60*sr/(float)(now-tap_frame);if(bpm>=40&&bpm<=240){vibe_param_set(P_AUTO,0);vibe_param_set(P_TEMPO,bpm);}}tap_frame=now;publish();lights();return;}
         if(e->id==VB_K2){vibe_param_set(P_AUTO,vibe_param_get(P_AUTO)>0.5f?0:1);publish();lights();return;}
         if(e->id==VB_K3){int on=vibe_param_get(P_RAW_MIDI)>0.5f;vibe_param_set(P_RAW_MIDI,on?0:1);if(on)raw_held=0;publish();lights();return;}
     }
@@ -531,9 +532,18 @@ void vibe_on_audio(const float *in,float *l,float *r,int frames){
     double position=host?t->beat*4:local_step;
     float beat_phase=0;int phase_ok=auto_on&&!host&&tempo_phase(&detector,&beat_phase);
     if(phase_ok){beat_phase-=(float)(frames*detector.target/(60*rate));if(beat_phase<0)beat_phase+=1;}
-    if(resync&&!host){phase_follow=phase_ok;if(phase_ok)position=beat_phase<0.5f?4*beat_phase:count-4+4*beat_phase;}
+    if(resync&&!host){phase_follow=phase_ok;if(phase_ok){
+        /* Start on a future grid boundary, not a partial step. */
+        clock_bpm=detector.target;bpm=clock_bpm;increment=4*bpm/(60*rate);
+        float wait=1-beat_phase,bar;
+        if(resync==2&&tempo_bar_phase(&detector,&bar)){
+            bar-=(float)(frames*bpm/(60*rate));if(bar<0)bar+=4;wait=4-bar;
+        }
+        if(wait>0.985f&&resync==1)wait=0; /* within 7 ms of beat */
+        position=-4*wait;
+    }}
     if(!auto_on)phase_follow=0;
-    if(running&&phase_follow&&phase_ok){
+    if(running&&position>=0&&phase_follow&&phase_ok){
         float local=(float)(position/4);local-=(unsigned)local;
         float error=beat_phase-local;if(error>0.5f)error-=1;if(error< -0.5f)error+=1;
         if(error<0.2f&&error> -0.2f){float trim=error*0.15f;if(trim>0.025f)trim=0.025f;if(trim< -0.025f)trim=-0.025f;increment*=1+trim;}
@@ -548,7 +558,7 @@ void vibe_on_audio(const float *in,float *l,float *r,int frames){
         if(cmd.kind==CMD_ALL_PAIR||cmd.kind==CMD_ALL_KNOB){for(unsigned j=0;j<count;++j){uint32_t p=pfx_cell(&sequence,l,j);if(p&PFX_ON)pfx_cell_set(&sequence,l,j,cmd.kind==CMD_ALL_PAIR?PFX_ON|cmd.value:pfx_pair_edit(p,cmd.knob,cmd.value));}continue;}
         if(cmd.kind==CMD_TOGGLE){uint32_t p=pfx_cell(&sequence,l,cmd.step);pfx_cell_set(&sequence,l,cmd.step,p&PFX_ON?0:PFX_ON|cmd.value);}
         else if(cmd.kind==CMD_ONE_KNOB){uint32_t p=pfx_cell(&sequence,l,cmd.step);if(p&PFX_ON)pfx_cell_set(&sequence,l,cmd.step,pfx_pair_edit(p,cmd.knob,cmd.value));}
-        else if(running){if(cmd.kind==CMD_TAP&&record)pfx_cell_set(&sequence,l,step,PFX_ON|cmd.value);
+        else if(running&&position>=0){if(cmd.kind==CMD_TAP&&record)pfx_cell_set(&sequence,l,step,PFX_ON|cmd.value);
             else if(cmd.kind==CMD_PAINT&&!erasing)pfx_cell_set(&sequence,l,step,PFX_ON|cmd.value);
             else if(cmd.kind==CMD_ERASE&&!painting)pfx_cell_set(&sequence,l,step,0);}
     }
@@ -560,7 +570,7 @@ void vibe_on_audio(const float *in,float *l,float *r,int frames){
         step=step_at(position,count);
         if(running){
             unsigned k=1;
-            while(k<n&&step_at(position+increment*k,count)==step)++k;
+            while(k<n&&((position<0)==(position+increment*k<0))&&step_at(position+increment*k,count)==step)++k;
             n=k;
         }
         if(preview_frames&&n>preview_frames)n=preview_frames;
@@ -569,7 +579,7 @@ void vibe_on_audio(const float *in,float *l,float *r,int frames){
         for(unsigned i=0;i<PFX_LANES;++i){
             for(unsigned k=0;k<9;++k)step_values[i][k]=values[i][k];
             unsigned bit=1u<<i;
-            if(running){
+            if(running&&position>=0){
                 if((record&&(live&bit))||((painting&bit)&&!erasing))pfx_cell_set(&sequence,i,step,PFX_ON|pfx_pair(values[i][0],values[i][1]));
                 if((erasing&bit)&&!painting)pfx_cell_set(&sequence,i,step,0);
                 uint32_t cell=pfx_cell(&sequence,i,step);
@@ -595,7 +605,7 @@ void vibe_on_audio(const float *in,float *l,float *r,int frames){
     meter_in=pin>meter_in*decay?pin:meter_in*decay;meter_out=pout>meter_out*decay?pout:meter_out*decay;
     unsigned mi=(unsigned)(bound(meter_in,1)*255),mo=(unsigned)(bound(meter_out,1)*255);
     __atomic_store_n(&meters_word,mi|(mo<<8),__ATOMIC_RELEASE);
-    __atomic_store_n(&visual_word,step|(running?1024u:0)|(host?2048u:0)|(phase_follow&&phase_ok?4096u:0),__ATOMIC_RELEASE);
+    __atomic_store_n(&visual_word,step|(running?1024u:0)|(host?2048u:0)|(phase_follow&&phase_ok?4096u:0)|(running&&position<0?8192u:0),__ATOMIC_RELEASE);
 }
 
 static const char *storage_message(void){return menu_confirm?"OVERWRITE? SAVE AGAIN":storage_status==1?"SAVED TO HOST":storage_status==-1?"SAVED IN RAM ONLY":storage_status==-2?"BUSY / STOP FIRST":storage_status==-3?"INVALID STORED SLOT":storage_status==2?"APPLIED":"DATA / B TO BROWSE";}
@@ -659,7 +669,7 @@ void vibe_on_draw(uint16_t *fb){
     vg_text("POCKET FX",10,8,VG_BIG,0xf2f2f2,0);vg_text(title,160,7,VG_MED,color,0);vibe_link_page(title);
     unsigned tv=__atomic_load_n(&tempo_view,__ATOMIC_ACQUIRE),tm=tv>>16;float effective=(tv&65535u)/10.0f;char bpmstr[16];
     vg_text(vg_ftoa(effective,1,bpmstr),150,25,VG_MED,0xf2f2f2,0);vg_text(tm==5?"HOST":tm==4?"HOLD":tm==3?"FALLBACK":tm==2?"PRIMARY":tm==1?"SEARCH":"MAN",210,25,VG_SMALL,tm==2||tm==3?0x68c8b7:0x9caab5,0);
-    vg_text(!ready?"DRY ONLY":(v&2048)?"HOST":(v&4096)?"SYNC":(v&1024)?"RUN":"STOP",395,12,VG_MED,0xb9c9d2,0);
+    vg_text(!ready?"DRY ONLY":(v&2048)?"HOST":(v&8192)?"ARM":(v&4096)?"SYNC":(v&1024)?"RUN":"STOP",395,12,VG_MED,0xb9c9d2,0);
     vg_text(input_caption(),395,28,VG_SMALL,0x68c8b7,0);vg_text(vibe_param_get(P_BYPASS)>0.5f?"BYPASS":active?"FX ON":"DRY",395,44,VG_SMALL,active?0x68c8b7:0x9caab5,0);
     unsigned meters=__atomic_load_n(&meters_word,__ATOMIC_ACQUIRE);vg_text("IN",276,7,VG_SMALL,0x9caab5,0);vg_text("OUT",276,22,VG_SMALL,0x9caab5,0);
     vg_rect(304,10,66,7,0x29343e);vg_rect(304,25,66,7,0x29343e);vg_rect(304,10,66*(meters&255u)/255,7,0x68c8b7);vg_rect(304,25,66*((meters>>8)&255u)/255,7,0xe6a45e);

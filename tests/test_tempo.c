@@ -14,9 +14,10 @@ static void feed(pfx_tempo *t,float rate,float bpm,unsigned seconds,int kind){
             double age=(beat-floor(beat))*60/bpm;
             rng=rng*1664525u+1013904223u;
             float noise=(float)(rng>>8)/8388608.0f-1;
-            float x=kind==0?(age<0.09?0.8f*expf((float)(-age*45))*sinf((float)(age*6.2831853*65)):0)
+            float x=(kind==0||kind==5)?(age<0.09?0.8f*expf((float)(-age*45))*sinf((float)(age*6.2831853*65)):0)
                    :kind==4?(age<0.09?0.02f*expf((float)(-age*45))*sinf((float)(age*6.2831853*65)):0)
                    :kind==1?0.20f*noise:kind==2?0.20f*sinf((float)(time*6.2831853*2200)):0;
+            if(kind==5&&((unsigned)beat&3u)!=0)x*=0.35f;
             block[j]=x;
         }
         tempo_feed(t,block,n);off+=n;
@@ -52,9 +53,9 @@ int main(void){
     test_selector();
     static pfx_tempo t;
     const unsigned rates[]={44100,44118,48000,88200,96000};
-    const float bpms[]={90,120,150};
+    const float bpms[]={90,120,150,190,220};
     for(unsigned r=0;r<5;++r){
-        for(unsigned b=0;b<3;++b){
+        for(unsigned b=0;b<5;++b){
             tempo_init(&t,(float)rates[r]);
             feed(&t,(float)rates[r],bpms[b],9,0);
             printf("tempo %u Hz %.0f BPM: %.2f source %u\n",rates[r],bpms[b],t.target,t.source);fflush(stdout);
@@ -75,5 +76,8 @@ int main(void){
     float zero[128]={0};for(unsigned i=0;i<47;++i)tempo_feed(&t,zero,128);
     assert(tempo_phase(&t,&phase));assert(phase>0.10f&&phase<0.40f);
     feed(&t,48000,120,7,3);assert(!tempo_phase(&t,&phase));
-    puts("Hybrid detector causal pulse acquisition, quiet input, beat phase, hold and rejection PASS");
+    tempo_init(&t,48000);feed(&t,48000,120,16,5);
+    float bar=0;assert(tempo_bar_phase(&t,&bar));printf("Accented bar phase at 16s: %.3f\n",bar);assert(bar<0.20f||bar>3.80f);
+    tempo_init(&t,48000);feed(&t,48000,120,16,0);assert(!tempo_bar_phase(&t,&bar));
+    puts("Hybrid detector causal pulse acquisition, quiet input, beat phase, hold, rejection and accented-bar confidence PASS");
 }

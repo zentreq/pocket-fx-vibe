@@ -13,8 +13,7 @@ static void onset(pfx_tempo *t){
     unsigned dt=t->ticks-t->last;
     if(t->last&&dt<25)return;
     if(t->last&&dt<=150){
-        /* Fold plausible subdivisions into 60–180 BPM, then require a cluster. */
-        while(dt<34)dt*=2;
+        /* Preserve beat intervals up to 240 BPM instead of forcing half-time. */
         while(dt>100)dt=(dt+1)/2;
         t->intervals[t->at++%5]=dt;if(t->n<5)++t->n;
         if(t->n>=4){
@@ -79,7 +78,7 @@ void tempo_observe(pfx_tempo *t,int credible,float bpm){
     if(p->observed&&p->last_observation==t->ticks)return;
     p->observed=1;p->last_observation=t->ticks;
     int accepted=0;
-    if(credible&&bpm>=50&&bpm<=200){
+    if(credible&&bpm>=59&&bpm<=242){
         float delta=absf(bpm-p->candidate);
         if(!p->votes||delta>p->candidate*0.01f){p->candidate=bpm;p->votes=1;}
         else{p->candidate=0.75f*p->candidate+0.25f*bpm;if(p->votes<6)++p->votes;}
@@ -100,7 +99,8 @@ void tempo_observe(pfx_tempo *t,int credible,float bpm){
  * the accepted period. A concentrated peak gives beat phase, not bar identity. */
 static void estimate_phase(pfx_tempo *t){
     pfx_primary *p=&t->primary;
-    if(t->target<60||t->target>180)return;
+    p->bar_valid=0;
+    if(t->target<59||t->target>242)return;
     float period=60*t->rate/(t->hop*t->target);
     unsigned n=p->ticks<600?p->ticks:600;
     if(n<period*4)return;
@@ -131,6 +131,23 @@ static void estimate_phase(pfx_tempo *t){
     if(p->phase<0)p->phase+=1;
     if(p->phase>=1)p->phase-=1;
     p->phase_period=period;p->phase_tick=t->ticks+1;p->phase_valid=1;
+    /* Optional 4/4 accent hypothesis: three complete groups of four past beats.
+       Decline when beats are even, competing accents or inconsistent. */
+    if(p->ticks<(p->phase+13)*period)return;
+    float accents[4]={0};unsigned votes[4]={0};
+    for(unsigned group=0;group<3;++group){
+        float a[4]={0};unsigned win=0;
+        for(unsigned j=0;j<4;++j){unsigned k=1+4*group+j;float center=(p->phase+k)*period;
+            int start=(int)(center-period*0.15f),end=(int)(center+period*0.15f);
+            for(int i=start;i<=end;++i){if(i<0||i>=1024)continue;float v=p->kick[(p->ticks-1u-(unsigned)i)&1023u];if(v>a[j])a[j]=v;}
+            accents[k&3]+=a[j];if(a[j]>a[win])win=j;
+        }
+        float runner=0;for(unsigned j=0;j<4;++j)if(j!=win&&a[j]>runner)runner=a[j];
+        if(a[win]>0.0001f&&a[win]>1.35f*runner)++votes[(win+1)&3];
+    }
+    for(unsigned k=0;k<4;++k)if(votes[k]==3){float runner=0;for(unsigned j=0;j<4;++j)if(j!=k&&accents[j]>runner)runner=accents[j];
+        if(accents[k]>1.4f*runner){p->bar_phase=k+p->phase;p->bar_valid=1;}
+    }
 }
 int tempo_phase(const pfx_tempo *t,float *phase){
     const pfx_primary *p=&t->primary;
@@ -138,16 +155,22 @@ int tempo_phase(const pfx_tempo *t,float *phase){
     float q=p->phase+((float)(t->ticks-p->phase_tick)+(float)t->count/t->hop)/p->phase_period;
     *phase=q-(unsigned)q;return 1;
 }
+int tempo_bar_phase(const pfx_tempo *t,float *phase){
+    const pfx_primary *p=&t->primary;float beat;
+    if(!p->bar_valid||!tempo_phase(t,&beat))return 0;
+    float q=p->bar_phase+((float)(t->ticks-p->phase_tick)+(float)t->count/t->hop)/p->phase_period;
+    *phase=q-4*(unsigned)(q/4);return 1;
+}
 static void primary_hop(pfx_tempo *t,float feature){
     pfx_primary *p=&t->primary;
     p->onset[p->ticks++&1023u]=feature;
     if(p->ticks<400)return;
-    if(!p->lag)p->lag=33;
+    if(!p->lag)p->lag=24;
     for(unsigned k=0;k<6;++k){
         p->corr[p->lag]=lag_score(p,p->lag);
         if(++p->lag>201){
             unsigned best=0;float score=0;
-            for(unsigned l=34;l<=100;++l){
+            for(unsigned l=25;l<=100;++l){
                 if(p->corr[l]<p->corr[l-1]||p->corr[l]<p->corr[l+1])continue;
                 float v=candidate_score(p,l);
                 if(v>score){best=l;score=v;}
@@ -155,17 +178,17 @@ static void primary_hop(pfx_tempo *t,float feature){
             /* A strong double-period peak is not automatically a half-tempo
                beat. Prefer a supported dance-range interpretation at acquisition,
                then preserve the established metrical level while evidence is weak. */
-            if(best>=76){
+            if(best>=50){
                 unsigned half=(best+1)/2;
                 unsigned h=half;
                 if(p->corr[half-1]>p->corr[h])h=half-1;
                 if(p->corr[half+1]>p->corr[h])h=half+1;
                 float fast=candidate_score(p,h);
-                if(h>=34&&fast>=0.65f*score&&p->corr[h]>=0.14f){best=h;score=fast;}
+                if(h>=25&&fast>=0.82f*score&&p->corr[h]>=0.78f*p->corr[best]){best=h;score=fast;}
             }
             if(p->target>0){
                 unsigned near=(unsigned)(60*t->rate/(t->hop*p->target)+0.5f);
-                if(near>=35&&near<=99){
+                if(near>=25&&near<=100){
                     unsigned l=near;
                     if(p->corr[near-1]>p->corr[l])l=near-1;
                     if(p->corr[near+1]>p->corr[l])l=near+1;
@@ -181,7 +204,7 @@ static void primary_hop(pfx_tempo *t,float feature){
             }
             tempo_observe(t,best&&score>=0.22f&&active_history(p),best?60*t->rate/(t->hop*lag):0);
             if(t->source==TEMPO_PRIMARY||t->source==TEMPO_FALLBACK)estimate_phase(t);
-            p->lag=33;
+            p->lag=24;
             break;
         }
     }
