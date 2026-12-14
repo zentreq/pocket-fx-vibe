@@ -22,3 +22,9 @@ jobs:
           name: pocket-fx-vibe-native-dev
           path: dist/
           if-no-files-found: error
+      - name: Pinned SDK browser worklet, controller and storage qualification
+        run: |
+          git -C .deps/vibe-sdk sparse-checkout add /emulator/js/
+          test "$(git -C .deps/vibe-sdk rev-parse HEAD)" = af3ca4e2d4ee30ed088253c0dd60cf5ebf12d324
+          npm install --no-save --no-package-lock playwright@1.51.1
+          node tools/test_browser.mjs dist/pocket-fx-vibe.wasm .deps/vibe-sdk/emulator/js
