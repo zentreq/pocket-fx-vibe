@@ -2,7 +2,7 @@
 
 A native, open-source performance audio-effects processor built with the VIBE FM SDK, based on the public [Pendel](https://github.com/hugelton/Pendel) firmware by Leo Kuroshita (Hügelton Instruments).
 
-**Status: 0.7.1-dev — full original preset data, 116 core parameter domains, independent stereo DSP, 64-bar automation, persistent user banks and Box performance. Full-library offline qualification and five-rate native WASM CI passed; browser and hardware retest pending.**
+**Status: 0.7.2-dev — extended tempo/beat/bar launch, dense native and actual pinned SDK browser tests passed; physical hardware and comparative listening pending.**
 
 [Download verified 0.7.0-dev development artifact](https://github.com/zentreq/pocket-fx-vibe/actions/runs/49397205038/artifacts/16810577773) (GitHub login may be required). Extract the outer ZIP; install the inner pocket-fx-vibe.zip into the VIBE plugin, or use the WASM with the native browser host. Start with low monitoring volume. All effects are inactive at startup; dry input should pass immediately.
 
@@ -46,3 +46,7 @@ See [parity audit](docs/PARITY.md) for what has actually been ported versus inde
 ### 0.7.1 verified development candidate
 
 [Download 0.7.1-dev artifact](https://github.com/zentreq/pocket-fx-vibe/actions/runs/49402200398/artifacts/16811214940) · [CI](https://github.com/zentreq/pocket-fx-vibe/actions/runs/49402200398) · [Qualification report](docs/QUALIFICATION-0.7.1.md). Full original library sweep: 440 patterns (INIT dry), 84 sounds, 116 parameter endpoint checks; zero full-scale clipped samples in the repeated music fixture. Saved user lengths restored automatically, VINYL SLOPE corrected, raw MIDI recording regression passed. Hardware/browser retest required.
+
+### 0.7.2 qualified development candidate
+
+[Download](https://github.com/zentreq/pocket-fx-vibe/actions/runs/49406832531/artifacts/16813584770) · [Native + browser CI](https://github.com/zentreq/pocket-fx-vibe/actions/runs/49406832531) · [Qualification report](docs/QUALIFICATION-0.7.2.md). Native 190/220 BPM, confidence-gated bar launch, 19-lane stress, actual Chromium AudioWorklet and IndexedDB reload, SDK Launchpad LED output and SMC-PAD mapping through simulated ports. Hardware and public host retests remain necessary.

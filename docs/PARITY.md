@@ -33,3 +33,7 @@ The full 0.7.0 WASM was exercised locally with a 12-second private music fixture
 A separate 116-control endpoint sweep using contextual settings on the 0.7.0 WASM found 115 measurable changes; VINYL SLOPE was a no-op at neutral CURVE. The two envelopes are now composed independently, each neutral at 50. Added a native regression for this condition.
 
 Final 0.7.1 qualification: [report](QUALIFICATION-0.7.1.md), [CI](https://github.com/zentreq/pocket-fx-vibe/actions/runs/49402200398), [artifact](https://github.com/zentreq/pocket-fx-vibe/actions/runs/49402200398/artifacts/16811214940). Repeated private music fixture produced zero clipped samples across all 440 patterns and 84 sounds, no invalid output samples and measurable endpoint changes for all 116 original controls. All five-rate native regressions passed, including automatic saved-length recovery and MIDI record/release. 190 BPM synthetic pulse still folds to 95.1; physical/device/host storage and sound-fidelity limitations remain as reported.
+
+## 0.7.2 remaining qualifications
+
+[Full report](QUALIFICATION-0.7.2.md). Native extended high-tempo and annotated beat/bar launch, dense 19-lane stress, actual Chromium SDK worklet/IndexedDB persistence and simulated-port controller translation tested. Physical-device overload protection, real hardware MIDI/LED/Bluetooth, public host/DAW behavior and original-device listening remain unqualified. The four-beat accent estimator is conditional, not universal downbeat recognition. Synthetic comparison stimuli supplied, no original-device capture.
