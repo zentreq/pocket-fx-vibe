@@ -88,7 +88,7 @@ void tempo_observe(pfx_tempo *t,int credible,float bpm){
     if(!accepted){
         if(p->weak<1000)++p->weak;
         /* Never let an uncorroborated fallback drag a stable dance clock to a different metrical level. */
-        if(p->weak>=4&&t->status==INTERVAL_LOCK&&t->ticks-t->lock_tick<=100&&(!p->target||absf(t->bpm-p->target)<=p->target*0.04f)){
+        if(p->weak>=4&&t->status==INTERVAL_LOCK&&t->ticks-t->lock_tick<=100&&(p->target||t->bpm<=180)&&(!p->target||absf(t->bpm-p->target)<=p->target*0.04f)){
             p->source=TEMPO_FALLBACK;p->target=t->bpm;
         }else if(p->target>0)p->source=TEMPO_HOLD;
         else p->source=TEMPO_SEARCH;
@@ -209,7 +209,10 @@ static void primary_hop(pfx_tempo *t,float feature){
                 float x=p->corr[best-1],y=p->corr[best],z=p->corr[best+1],den=x-2*y+z;
                 if(den< -0.0001f){float d=0.5f*(x-z)/den;if(d>0.5f)d=0.5f;if(d< -0.5f)d=-0.5f;lag+=d;}
             }
-            tempo_observe(t,best&&score>=0.22f&&active_history(p),best?60*t->rate/(t->hop*lag):0);
+            float bpm=best?60*t->rate/(t->hop*lag):0;
+            int confident=best&&score>=0.22f&&active_history(p);
+            if(bpm>180)confident=confident&&score>=0.65f&&p->corr[best]>=0.30f;
+            tempo_observe(t,confident,bpm);
             if(t->source==TEMPO_PRIMARY||t->source==TEMPO_FALLBACK)estimate_phase(t);
             p->lag=24;
             break;
