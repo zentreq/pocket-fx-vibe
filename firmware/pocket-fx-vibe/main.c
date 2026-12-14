@@ -5,7 +5,7 @@
 #include "rack.h"
 VIBE_PARALLEL_AUDIO
 
-enum { P_LANE, P_MIX, P_FIRST, P_TEMPO=P_FIRST+RACK_LANES*2, P_COUNT };
+enum { P_LANE, P_MIX, P_FIRST, P_TEMPO=P_FIRST+RACK_LANES*2, P_RAW_MIDI, P_COUNT };
 enum { GRID, LIVE, EDIT };
 static const char *const names[RACK_LANES]={"Crush","Tremolo","Filter","Drive","Phaser","Auto-wah","Fuzz","Noise"};
 static const char *const labels[RACK_LANES]={"CRUSH","TREM","FILTER","DRIVE","PHASER","WAH","FUZZ","NOISE"};
@@ -30,30 +30,50 @@ static const vibe_param params[P_COUNT]={
     {"noise_hiss","Hiss",0,100,20,"%",0,0},
     {"noise_crackle","Crackle",0,100,15,"%",0,0},
     {"tempo","Internal tempo",40,240,120,"BPM",0,0},
+    {"raw_midi","Raw MIDI ch 10",0,1,0,"",2,0},
 };
-static const char *const groups[P_COUNT]={"PERFORM","PERFORM","CRUSH","CRUSH","TREMOLO","TREMOLO","FILTER","FILTER","DRIVE","DRIVE","PHASER","PHASER","WAH","WAH","FUZZ","FUZZ","NOISE","NOISE","PERFORM"};
+static const char *const groups[P_COUNT]={"PERFORM","PERFORM","CRUSH","CRUSH","TREMOLO","TREMOLO","FILTER","FILTER","DRIVE","DRIVE","PHASER","PHASER","WAH","WAH","FUZZ","FUZZ","NOISE","NOISE","PERFORM","PERFORM"};
 static const char *const help_rows[]={
     "ENC 1 / 2","Grid: lane / step; Edit: parameters",
     "ENC 3 / 4","Wet / tempo (Edit: lane)",
     "F1 / K6","Pattern grid",
     "F2","Live performance",
     "F3","Toggle cell / latch live lane",
-    "F4 / PLAY / STOP","Run or stop internal clock",
+    "F4 / PLAY / STOP","Transport; host clock when present",
+    "REC / K4","Record live FX into pattern",
     "F5 / K5","Edit selected effect",
     "F6","Enable audio input",
     "PADS","Grid: steps; Live: hold effects",
+    "RAW MIDI CH 10","Optional notes 36-51 (no profile)",
     "DATA + ENTER","Navigate and operate controls",
     "HOME / RETURN","Help / back"
 };
 static performance_rack rack;
-static uint16_t pattern[RACK_LANES];
+static uint16_t pattern[RACK_LANES]; /* audio-owned */
+static uint32_t pattern_view[RACK_LANES]; /* audio -> control */
+enum { CMD_TOGGLE, CMD_TAP };
+typedef struct { uint8_t kind,lane,step; } edit_command;
+#define EDIT_QUEUE 128u
+static edit_command edits[EDIT_QUEUE];
+static uint32_t edit_write,edit_read;
+static uint32_t meters_word;
+static float meter_in,meter_out;
 /* Single writer per word. Audio flow takes snapshots; no waits or shared DSP state. */
 static uint32_t lane_words[RACK_LANES], global_word, live_word, visual_word;
-static int page, help, local_run, cursor, ready;
+static int page, help, local_run, cursor, ready, recording, host_inhibit;
+static unsigned raw_held;
 static unsigned latched, held;
 static double local_step;
 static float sr;
 static unsigned previous_run;
+static uint16_t pattern_at(unsigned i){return (uint16_t)__atomic_load_n(&pattern_view[i],__ATOMIC_ACQUIRE);}
+static void enqueue(unsigned kind,unsigned lane_id,unsigned step){
+    uint32_t w=__atomic_load_n(&edit_write,__ATOMIC_RELAXED);
+    uint32_t rd=__atomic_load_n(&edit_read,__ATOMIC_ACQUIRE);
+    if(w-rd>=EDIT_QUEUE)return;
+    edits[w%EDIT_QUEUE]=(edit_command){(uint8_t)kind,(uint8_t)lane_id,(uint8_t)step};
+    __atomic_store_n(&edit_write,w+1,__ATOMIC_RELEASE);
+}
 static float bound(float v,float max){
     union{float f;uint32_t u;} b={.f=v};
     if((b.u&0x7f800000u)==0x7f800000u)return 0;
@@ -64,18 +84,30 @@ static unsigned q(float v){return (unsigned)(bound(v,100)*2.55f+0.5f);}
 static int detent(float v){return v>0?1:v<0?-1:0;}
 static void publish(void){
     for(unsigned i=0;i<RACK_LANES;++i){
-        uint32_t w=pattern[i]|(q(vibe_param_get(P_FIRST+2*i))<<16)|(q(vibe_param_get(P_FIRST+2*i+1))<<24);
+        uint32_t w=(q(vibe_param_get(P_FIRST+2*i))<<16)|(q(vibe_param_get(P_FIRST+2*i+1))<<24);
         __atomic_store_n(&lane_words[i],w,__ATOMIC_RELEASE);
     }
     unsigned bpm=(unsigned)(bound(vibe_param_get(P_TEMPO),240)*10+0.5f);
-    __atomic_store_n(&global_word,q(vibe_param_get(P_MIX))|(bpm<<8)|((unsigned)local_run<<20),__ATOMIC_RELEASE);
-    __atomic_store_n(&live_word,held|latched,__ATOMIC_RELEASE);
+    __atomic_store_n(&global_word,q(vibe_param_get(P_MIX))|(bpm<<8)|((unsigned)local_run<<20)|((unsigned)recording<<21)|((unsigned)host_inhibit<<22),__ATOMIC_RELEASE);
+    __atomic_store_n(&live_word,held|latched|raw_held,__ATOMIC_RELEASE);
 }
-static void set_page(int p){if(p!=LIVE){held=latched=0;} page=p;}
-static void toggle_cell(void){pattern[lane()]^=(uint16_t)(1u<<cursor);}
+static void set_page(int p){if(p!=LIVE){held=latched=raw_held=0;} page=p;}
+static void toggle_cell(void){enqueue(CMD_TOGGLE,lane(),(unsigned)cursor);}
 static void transport(int play){
-    local_run=play;
+    local_run=play;host_inhibit=!play;
+    if(!play){recording=0;held=latched=raw_held=0;}
     if(vibe_transport()->has) vibe_transport_ask_play(play);
+}
+static void record_toggle(void){
+    recording=!recording;
+    if(recording){set_page(LIVE);if(!local_run){transport(1);}}
+}
+static void pad_action(unsigned id,int down,int raw){
+    if(!down){if(id<RACK_LANES){if(raw)raw_held&=~(1u<<id);else held&=~(1u<<id);}return;}
+    if(page==LIVE&&id<RACK_LANES){
+        if(raw)raw_held|=1u<<id;else held|=1u<<id;
+        if(recording)enqueue(CMD_TAP,id,0);
+    }else if(page!=LIVE&&id<RACK_STEPS){cursor=(int)id;toggle_cell();}
 }
 static void lights(void){
     unsigned fx=lane();
@@ -84,10 +116,10 @@ static void lights(void){
     unsigned step=v&15;
     for(int i=0;i<16;++i){
         if(page==LIVE){
-            if(i<RACK_LANES) vibe_led_pad(i,colors[i],((held|latched)&(1u<<i))?1.0f:0.15f);
+            if(i<RACK_LANES) vibe_led_pad(i,colors[i],((held|latched|raw_held)&(1u<<i))?1.0f:0.15f);
             else vibe_led_pad(i,0,0);
         }else{
-            float level=(pattern[fx]&(1u<<i))?0.65f:0.04f;
+            float level=(pattern_at(fx)&(1u<<i))?0.65f:0.04f;
             if(running&&step==(unsigned)i) level=1;
             vibe_led_pad(i,colors[fx],level);
         }
@@ -95,29 +127,46 @@ static void lights(void){
     vibe_label(VB_F1,"GRID");vibe_label(VB_F2,"LIVE");
     vibe_label(VB_F3,page==LIVE?"LATCH":"STEP");vibe_label(VB_F4,running?"STOP":"PLAY");
     vibe_label(VB_F5,"EDIT");vibe_label(VB_F6,"INPUT");
-    vibe_label(VB_K5,"FX");vibe_label(VB_K6,"SEQ");
+    vibe_label(VB_K4,"REC");vibe_label(VB_K5,"FX");vibe_label(VB_K6,"SEQ");
+    vibe_led_button(VB_REC,0xf36b72,recording?1:0.1f);
+    vibe_led_button(VB_K4,0xf36b72,recording?1:0.1f);
+    vibe_led_button(VB_PLAY,0x68c8b7,running?1:0.1f);
+    vibe_led_button(VB_STOP,0xf2f2f2,running?0.1f:0.8f);
     vibe_led_button(VB_F1,0x90b5c5,page==GRID?1:0.15f);
     vibe_led_button(VB_F2,0x90b5c5,page==LIVE?1:0.15f);
-    vibe_led_button(VB_F3,colors[fx],page==LIVE?((latched&(1u<<fx))?1:0.1f):((pattern[fx]&(1u<<cursor))?1:0.1f));
+    vibe_led_button(VB_F3,colors[fx],page==LIVE?((latched&(1u<<fx))?1:0.1f):((pattern_at(fx)&(1u<<cursor))?1:0.1f));
     vibe_led_button(VB_F4,0x68c8b7,running?1:0.15f);
     vibe_led_button(VB_F5,colors[fx],page==EDIT?1:0.15f);
 }
 void vibe_on_init(float rate){
     sr=rate;ready=rack_init(&rack,rate);
-    page=GRID;help=local_run=cursor=0;latched=held=0;local_step=0;previous_run=0;
-    for(unsigned i=0;i<RACK_LANES;++i)pattern[i]=0;
+    page=GRID;help=local_run=cursor=recording=host_inhibit=0;latched=held=raw_held=0;local_step=0;previous_run=0;
+    edit_write=edit_read=meters_word=0;meter_in=meter_out=0;
+    for(unsigned i=0;i<RACK_LANES;++i){pattern[i]=0;pattern_view[i]=0;}
     __atomic_store_n(&visual_word,0,__ATOMIC_RELAXED);
     vibe_params(params,P_COUNT);vibe_param_groups(groups);vf_clicks(1);
     vibe_request(VIBE_REQ_AUDIO_INPUT);publish();lights();
 }
 void vibe_on_event(const vibe_event *e){
     if(e->type==VIBE_EV_TRANSPORT && e->id==VIBE_TRANSPORT_PLAY){
-        local_run=e->down!=0;publish();return;
+        local_run=e->down!=0;host_inhibit=0;
+        if(!local_run){recording=0;held=latched=raw_held=0;}
+        publish();return;
     }
     if(e->type==VIBE_EV_BUTTON&&e->down&&e->id==VB_HOME){help=!help;return;}
     if(help&&e->type==VIBE_EV_BUTTON&&e->down&&e->id==VB_RETURN){help=0;return;}
     /* Pad release must always reach the live-mask writer, even with help open. */
-    if(e->type==VIBE_EV_PAD&&!e->down&&e->id<RACK_LANES){held&=~(1u<<e->id);publish();return;}
+    if(e->type==VIBE_EV_PAD&&!e->down){pad_action(e->id,0,0);publish();return;}
+    if(e->type==VIBE_EV_MIDI && vibe_param_get(P_RAW_MIDI)>0.5f){
+        unsigned status=e->midi[0], note=e->midi[1], vel=e->midi[2];
+        if((status&15u)==9u && ((status&240u)==0x80u||(status&240u)==0x90u) && note>=36&&note<=51){
+            int down=(status&240u)==0x90u&&vel!=0;
+            if(!help||!down)pad_action(note-36,down,1);
+            publish();lights();return;
+        }
+        if(status==0xb9u&&(note==120||note==123)){raw_held=0;publish();return;}
+    }
+    if(e->type==VIBE_EV_PARAM&&e->id==P_RAW_MIDI&&vibe_param_get(P_RAW_MIDI)<0.5f)raw_held=0;
     if(help&&e->type!=VIBE_EV_PARAM)return;
     int id;
     if(!help&&vf_event(e,&id)!=VF_NO)return;
@@ -133,14 +182,14 @@ void vibe_on_event(const vibe_event *e){
         }
         if(e->id==VE_3)vibe_param_set(P_MIX,bound(vibe_param_get(P_MIX)+e->value,100));
     }else if(e->type==VIBE_EV_PAD&&e->down){
-        if(page==LIVE&&e->id<RACK_LANES)held|=1u<<e->id;
-        else if(page!=LIVE&&e->id<RACK_STEPS){cursor=e->id;toggle_cell();}
+        pad_action(e->id,1,0);
     }else if(e->type==VIBE_EV_BUTTON&&e->down){
         switch(e->id){
         case VB_F1:case VB_K6:case VB_RETURN:set_page(GRID);break;
         case VB_F2:set_page(LIVE);break;
-        case VB_F3:if(page==LIVE)latched^=1u<<fx;else toggle_cell();break;
-        case VB_F4:transport(!local_run);break;
+        case VB_F3:if(page==LIVE){latched^=1u<<fx;if(recording&&(latched&(1u<<fx)))enqueue(CMD_TAP,fx,0);}else toggle_cell();break;
+        case VB_F4:transport(!(__atomic_load_n(&visual_word,__ATOMIC_ACQUIRE)&16u));break;
+        case VB_REC:case VB_K4:record_toggle();break;
         case VB_F5:case VB_K5:set_page(EDIT);break;
         case VB_F6:vibe_request(VIBE_REQ_AUDIO_INPUT);break;
         case VB_PLAY:transport(1);break;
@@ -162,8 +211,9 @@ void vibe_on_audio(const float *in,float *l,float *r,int frames){
     uint32_t g=__atomic_load_n(&global_word,__ATOMIC_ACQUIRE);
     unsigned live=__atomic_load_n(&live_word,__ATOMIC_ACQUIRE);
     const vibe_transport_info *t=vibe_transport();
-    int host=t->has&&t->playing&&t->bpm>0&&t->bpm<=999;
-    unsigned running=host||((g>>20)&1u);
+    int host=t->has&&t->bpm>0&&t->bpm<=999;
+    unsigned running=host?(t->playing&&!(g&(1u<<22))):((g>>20)&1u);
+    unsigned record=running&&((g>>21)&1u);
     if(!running||(!previous_run&&!host))local_step=0;
     previous_run=running;
     double rate=(sr>0&&sr<400000)?sr:48000;
@@ -172,6 +222,13 @@ void vibe_on_audio(const float *in,float *l,float *r,int frames){
     double increment=4*bpm/(60*rate);
     double position=host?t->beat*4:local_step;
     unsigned step=step_at(position);
+    uint32_t rd=__atomic_load_n(&edit_read,__ATOMIC_RELAXED), wr=__atomic_load_n(&edit_write,__ATOMIC_ACQUIRE);
+    for(;rd!=wr;++rd){edit_command cmd=edits[rd%EDIT_QUEUE];
+        if(cmd.kind==CMD_TOGGLE)pattern[cmd.lane]^=(uint16_t)(1u<<cmd.step);
+        else if(cmd.kind==CMD_TAP&&record)pattern[cmd.lane]|=(uint16_t)(1u<<step);
+    }
+    __atomic_store_n(&edit_read,rd,__ATOMIC_RELEASE);
+    float pin=0,pout=0;
     for(int off=0;off<frames;){
         unsigned n=(unsigned)(frames-off);
         if(n>PD_BLOCK)n=PD_BLOCK;
@@ -182,12 +239,19 @@ void vibe_on_audio(const float *in,float *l,float *r,int frames){
             n=k;
         }
         unsigned mask=live;
-        if(running)for(unsigned i=0;i<RACK_LANES;++i)if(words[i]&(1u<<step))mask|=1u<<i;
+        if(record)for(unsigned i=0;i<RACK_LANES;++i)if(live&(1u<<i))pattern[i]|=(uint16_t)(1u<<step);
+        if(running)for(unsigned i=0;i<RACK_LANES;++i)if(pattern[i]&(1u<<step))mask|=1u<<i;
         rack_process(&rack,words,mask,g&255u,in?in+off:0,l+off,r+off,n);
+        for(unsigned j=0;j<n;++j){float a=in?in[off+j]:0,b=l[off+j];a=a<0?-a:a;b=b<0?-b:b;if(a>pin)pin=a;if(b>pout)pout=b;}
         if(running)position+=increment*n;
         off+=(int)n;
     }
     if(!host&&running){local_step=position;while(local_step>=16)local_step-=16;}
+    for(unsigned i=0;i<RACK_LANES;++i)__atomic_store_n(&pattern_view[i],pattern[i],__ATOMIC_RELEASE);
+    float decay=1.0f-(float)frames/(float)(rate*0.25);if(decay<0)decay=0;
+    meter_in=pin>meter_in*decay?pin:meter_in*decay;meter_out=pout>meter_out*decay?pout:meter_out*decay;
+    unsigned mi=(unsigned)(bound(meter_in,1)*255),mo=(unsigned)(bound(meter_out,1)*255);
+    __atomic_store_n(&meters_word,mi|(mo<<8),__ATOMIC_RELEASE);
     __atomic_store_n(&visual_word,step|(running?16u:0)|(host?32u:0),__ATOMIC_RELEASE);
 }
 static void dial(int x,int y,int enc,const char *label,const char *value,float norm,uint32_t color){
@@ -208,7 +272,12 @@ void vibe_on_draw(uint16_t *fb){
     vg_text("POCKET FX",10,8,VG_BIG,0xf2f2f2,0);
     vg_text(page==GRID?"PATTERN":page==LIVE?"LIVE":"FX EDIT",185,12,VG_MED,color,0);
     vg_text(!ready?"DRY ONLY":(v&32)?"HOST":(v&16)?"RUN":"STOP",395,12,VG_MED,0xb9c9d2,0);
-    vg_text("1 BAR  /  16 STEPS",10,34,VG_SMALL,0x9caab5,0);
+    vg_text("1 BAR",10,34,VG_SMALL,0x9caab5,0);
+    unsigned meters=__atomic_load_n(&meters_word,__ATOMIC_ACQUIRE);
+    vg_text("IN",276,7,VG_SMALL,0x9caab5,0);vg_text("OUT",276,22,VG_SMALL,0x9caab5,0);
+    vg_rect(304,10,66,7,0x29343e);vg_rect(304,25,66,7,0x29343e);
+    vg_rect(304,10,(int)(66*(meters&255u)/255),7,0x68c8b7);vg_rect(304,25,(int)(66*((meters>>8)&255u)/255),7,0xe6a45e);
+    if(recording){vg_circle(171,19,4,0xf36b72);}
     for(unsigned beat=0;beat<4;++beat){
         char b[8];vg_text(vg_itoa((int)beat+1,b),87+(int)beat*96,35,VG_SMALL,0x9caab5,0);
     }
@@ -219,14 +288,14 @@ void vibe_on_draw(uint16_t *fb){
         vg_text(labels[i],16,y+2,VG_SMALL,i==fx?0xf2f2f2:0xbac6ce,0);
         for(unsigned s=0;s<16;++s){
             int x=86+(int)s*24;
-            uint32_t fill=(pattern[i]&(1u<<s))?colors[i]:(s%4==0?0x35434d:0x29343e);
+            uint32_t fill=(pattern_at(i)&(1u<<s))?colors[i]:(s%4==0?0x35434d:0x29343e);
             vg_rect(x,y+3,20,12,fill);
             if(i==fx&&s==(unsigned)cursor&&page!=LIVE){
                 vg_rect(x,y+1,20,2,0xffffff);vg_rect(x,y+15,20,2,0xffffff);
             }
             if((v&16)&&s==playhead)vg_rect(x+8,y+3,4,12,0xffffff);
         }
-        if(page==LIVE&&((held|latched)&(1u<<i)))vg_rect(77,y+2,5,14,colors[i]);
+        if(page==LIVE&&((held|latched|raw_held)&(1u<<i)))vg_rect(77,y+2,5,14,colors[i]);
     }
     vf_begin();
     char a[16],b[16],c[16],d[16];

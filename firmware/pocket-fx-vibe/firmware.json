@@ -1,7 +1,7 @@
 {
   "name": "Pocket FX",
-  "version": "0.2.0-dev",
+  "version": "0.3.0-dev",
   "author": "zentreq",
-  "description": "Eight-lane native performance effects sequencer built on the public Pendel DSP.",
+  "description": "Native performance FX sequencer, live recording, MIDI controllers and audio metering.",
   "license": "GPL-3.0-only"
 }
