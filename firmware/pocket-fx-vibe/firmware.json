@@ -1,7 +1,7 @@
 {
   "name": "Pocket FX",
-  "version": "0.1.0-dev",
+  "version": "0.2.0-dev",
   "author": "zentreq",
-  "description": "Native external-audio performance effects, based on Pendel by Leo Kuroshita / Hügelton Instruments.",
+  "description": "Eight-lane native performance effects sequencer built on the public Pendel DSP.",
   "license": "GPL-3.0-only"
 }
