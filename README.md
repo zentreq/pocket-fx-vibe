@@ -2,7 +2,7 @@
 
 A native, open-source performance audio-effects processor built with the VIBE FM SDK, based on the public [Pendel](https://github.com/hugelton/Pendel) firmware by Leo Kuroshita (Hügelton Instruments).
 
-**Status: 0.7.2-dev — extended tempo/beat/bar launch, dense native and actual pinned SDK browser tests passed; physical hardware and comparative listening pending.**
+**Status: 0.7.3-dev — direct multi-FX preset workflow, active preset identity, input diagnostics; native and pinned SDK Chromium CI passed. BlackHole/Common live retest pending.**
 
 [Download verified 0.7.0-dev development artifact](https://github.com/zentreq/pocket-fx-vibe/actions/runs/49397205038/artifacts/16810577773) (GitHub login may be required). Extract the outer ZIP; install the inner pocket-fx-vibe.zip into the VIBE plugin, or use the WASM with the native browser host. Start with low monitoring volume. All effects are inactive at startup; dry input should pass immediately.
 
@@ -54,3 +54,5 @@ See [parity audit](docs/PARITY.md) for what has actually been ported versus inde
 ### 0.7.3 performance workflow and input diagnostics
 
 B opens the complete multi-FX pattern bank from LIVE/GRID/PERFORM; A selects a group while B/DATA select a preset. F3 applies the complete pattern, another F3 closes the browser, and PLAY starts playback if stopped. The applied group/name remain visible on the sequencer; `*` indicates edited state. Per-FX sound recall remains in FX EDIT. SHIFT+FX opens the pattern bank from any page. F6 requests input; SHIFT+F6 explicitly plays a quiet half-second 440 Hz output test, not a generated input. SILENT means connected buffers but no recent measurable signal. The firmware cannot reopen a live browser MediaStream itself. See [0.7.3 notes](docs/QUALIFICATION-0.7.3.md).
+
+[Download verified 0.7.3](https://github.com/zentreq/pocket-fx-vibe/actions/runs/49415653975/artifacts/16821275054) · [CI](https://github.com/zentreq/pocket-fx-vibe/actions/runs/49415653975) · [Qualification](docs/QUALIFICATION-0.7.3.md).
