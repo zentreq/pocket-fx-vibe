@@ -1,7 +1,7 @@
 {
   "name": "Pocket FX",
-  "version": "0.5.0-dev",
+  "version": "0.5.1-dev",
   "author": "zentreq",
-  "description": "Stereo performance FX, dedicated VIBE Box controls, lane sound presets, pattern mute and rotation, input recovery.",
+  "description": "VIBE Box controls, stereo FX, input recovery and multiband tempo tracking.",
   "license": "GPL-3.0-only"
 }

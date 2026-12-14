@@ -55,3 +55,20 @@ Safety follow-up: STOP, INPUT and master bypass remain directly accessible while
 ## Verification (14 December 2026)
 
 [Native CI run 49379373565](https://github.com/zentreq/pocket-fx-vibe/actions/runs/49379373565) passed all host DSP tests, SDK stage-1 and WASM regression tests at 44100, 44118, 48000, 88200 and 96000 Hz, including the fresh-instance startup/retry, help STOP/bypass, separate A/B/1–4/DATA roles, lane mute, pattern rotation, live overdub and stereo routing. [Verified development artifact](https://github.com/zentreq/pocket-fx-vibe/actions/runs/49379373565/artifacts/16803047267) for source 852ed71d2c36ab37cc50cbbc2f1900728978d73b. Browser/physical hardware audio activation and audible operation remain unverified. No new effect algorithms or persisted storage introduced.
+
+## Next feature assignments (design, not implemented)
+
+| Feature from Pocket FX | Box-first route |
+|---|---|
+| Multibar editing | K6 SEQ, DATA step; -/+ page once multibar implemented; SHIFT -/+ retain rotation |
+| Pattern presets and length | SEQ page soft-key submenu; DATA browses, F key applies/saves, RETURN closes |
+| FX presets | B remains direct sound selection; FX page F keys browse categories/save/confirm |
+| Step versus whole-lane edits | FX editor F key switches ALL/STEP; encoders 1–2 remain values |
+| Live painting and erase | LIVE F keys paint/erase at current playhead; keep explicit REC overdub and STOP |
+| Three simultaneous performance triggers | Dedicated PERFORM page soft keys; assign selected lane to each key, pads optional |
+| Tempo page | K1 TAP, K2 AUTO, 4 manual; SHIFT+PLAY local bar mark; future half/double and lock-hold controls |
+| New DSP parameters | FX page, four physical encoders per parameter bank; future page keys, no encoder click dependency |
+| Persistent patterns and sounds | Save/load menus, SDK storage; no imported presets |
+| CV/clock/pedal | Optional mappings, never required for core operation |
+
+These are proposed routes, not an assertion of feature parity. Dedicated STOP, PLAY, REC, output VOLUME and input recovery remain global. VIBE Box is the acceptance baseline; external controllers are additional controls, not a prerequisite.

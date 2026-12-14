@@ -15,6 +15,7 @@ static void feed(pfx_tempo *t,float rate,float bpm,unsigned seconds,int kind){
             rng=rng*1664525u+1013904223u;
             float noise=(float)(rng>>8)/8388608.0f-1;
             float x=kind==0?(age<0.09?0.8f*expf((float)(-age*45))*sinf((float)(age*6.2831853*65)):0)
+                   :kind==4?(age<0.09?0.02f*expf((float)(-age*45))*sinf((float)(age*6.2831853*65)):0)
                    :kind==1?0.20f*noise:kind==2?0.20f*sinf((float)(time*6.2831853*2200)):0;
             block[j]=x;
         }
@@ -41,6 +42,10 @@ static void test_selector(void){
     observation(&t,1,145,0);assert(t.source==TEMPO_PRIMARY&&t.target==145);
     for(int i=0;i<6;++i)observation(&t,0,0,0);
     assert(t.source==TEMPO_HOLD&&t.target==145);
+    tempo_init(&t,48000);
+    observation(&t,1,128,0);observation(&t,1,128,0);observation(&t,1,128,0);
+    for(int i=0;i<8;++i){t.ticks+=23;t.status=INTERVAL_LOCK;t.lock_tick=t.ticks;t.bpm=104;tempo_observe(&t,0,0);}
+    assert(t.source==TEMPO_HOLD&&t.target==128);
     puts("Primary selector fresh/duplicate votes, grace, fallback, recovery, challenger and stale hold PASS");
 }
 int main(void){
@@ -60,5 +65,8 @@ int main(void){
         }
     }
     for(int k=1;k<=3;++k){tempo_init(&t,48000);feed(&t,48000,120,15,k);printf("reject fixture %d: %.2f source %u\n",k,t.target,t.source);fflush(stdout);assert(t.source==TEMPO_SEARCH);}
-    puts("Hybrid detector causal pulse acquisition, hold and rejection PASS");
+    tempo_init(&t,48000);feed(&t,48000,128,12,4);
+    printf("Quiet pulse 128 BPM: %.2f source %u\n",t.target,t.source);
+    assert(t.source==TEMPO_PRIMARY&&fabsf(t.target-128)<3);
+    puts("Hybrid detector causal pulse acquisition, quiet input, hold and rejection PASS");
 }

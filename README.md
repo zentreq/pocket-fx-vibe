@@ -2,7 +2,7 @@
 
 A native, open-source performance audio-effects processor built with the VIBE FM SDK, based on the public [Pendel](https://github.com/hugelton/Pendel) firmware by Leo Kuroshita (Hügelton Instruments).
 
-**Status: 0.5.0-dev — VIBE Box-first controls, per-effect sound presets, lane mute/rotation, bypass and input recovery. Native CI passed; host audio retest pending.**
+**Status: 0.5.1-dev — Box-first controls and revised tempo tracking; CI pending.**
 
 [Download verified 0.5.0-dev development artifact](https://github.com/zentreq/pocket-fx-vibe/actions/runs/49379373565/artifacts/16803047267) (GitHub login may be required). Extract the outer ZIP; install the inner pocket-fx-vibe.zip into the VIBE plugin, or use the WASM with the native browser host. Start with low monitoring volume. All effects are inactive at startup; dry input should pass immediately.
 

@@ -62,6 +62,7 @@ static const char *const help_rows[]={
     "F6","Enable or retry audio input",
     "- / +","Rotate selected pattern lane",
     "REC STOP PLAY","Live overdub and transport",
+    "SHIFT + PLAY","Mark local bar 1 (no host)",
     "K1 / K2 / K3","Tap / Auto BPM / Raw MIDI",
     "K4 / K6","Master bypass / Grid",
     "HOME / RETURN","Help / return to Live",
@@ -92,7 +93,8 @@ static unsigned raw_held;
 static unsigned latched, held;
 static double local_step;
 static float sr;
-static unsigned previous_run;
+static unsigned previous_run, shift_down;
+static uint32_t phase_reset;
 static uint16_t pattern_at(unsigned i){return (uint16_t)__atomic_load_n(&pattern_view[i],__ATOMIC_ACQUIRE);}
 static void enqueue(unsigned kind,unsigned lane_id,unsigned step){
     uint32_t w=__atomic_load_n(&edit_write,__ATOMIC_RELAXED);
@@ -194,7 +196,7 @@ void vibe_on_init(float rate){
     sr=rate;int left_ok=rack_init(&rack,rate),right_ok=rack_init(&rack_right,rate);ready=left_ok&&right_ok;
     tempo_init(&detector,rate);tempo_view=1200;clock_bpm=120;tap_frame=0;
     page=LIVE;help=local_run=cursor=recording=host_inhibit=0;latched=held=raw_held=0;local_step=0;previous_run=0;
-    muted=input_retried=0;input_word=mute_word=0;
+    muted=input_retried=shift_down=0;phase_reset=0;input_word=mute_word=0;
     edit_write=edit_read=meters_word=0;meter_in=meter_out=0;
     for(unsigned i=0;i<RACK_LANES;++i){pattern[i]=0;pattern_view[i]=0;}
     __atomic_store_n(&visual_word,0,__ATOMIC_RELAXED);
@@ -207,6 +209,7 @@ void vibe_on_event(const vibe_event *e){
     /* Init requests may precede the browser's user gesture. Retry once from
        a real control action if no input buffers have arrived. F6 always retries.
        Never request host services from the audio flow or draw loop. */
+    if(e->type==VIBE_EV_BUTTON&&e->id==VB_SHIFT){shift_down=e->down;return;}
     int explicit_input=e->type==VIBE_EV_BUTTON&&e->down&&e->id==VB_F6;
     int gesture=((e->type==VIBE_EV_BUTTON||e->type==VIBE_EV_PAD||e->type==VIBE_EV_KEY)&&e->down)||(e->type==VIBE_EV_ENCODER&&e->value!=0)||(e->type==VIBE_EV_TOUCH&&e->id==VIBE_TOUCH_DOWN);
     if(!explicit_input&&gesture&&!input_retried&&!(__atomic_load_n(&input_word,__ATOMIC_ACQUIRE)&3u)){
@@ -288,7 +291,7 @@ void vibe_on_event(const vibe_event *e){
         case VB_F5:case VB_K5:set_page(EDIT);break;
         case VB_OCT_DOWN:enqueue(CMD_ROTATE_LEFT,fx,0);break;
         case VB_OCT_UP:enqueue(CMD_ROTATE_RIGHT,fx,0);break;
-        case VB_PLAY:transport(1);break;
+        case VB_PLAY:if(shift_down&&!vibe_transport()->has)__atomic_store_n(&phase_reset,1,__ATOMIC_RELEASE);transport(1);break;
         case VB_LEFT:if(cursor>0)--cursor;break;
         case VB_RIGHT:if(cursor<15)++cursor;break;
         default:break;
@@ -311,7 +314,8 @@ void vibe_on_audio(const float *in,float *l,float *r,int frames){
     int host=t->has&&t->bpm>0&&t->bpm<=999;
     unsigned running=host?(t->playing&&!(g&(1u<<22))):((g>>20)&1u);
     unsigned record=running&&((g>>21)&1u);
-    if(!running||(!previous_run&&!host))local_step=0;
+    unsigned resync=__atomic_exchange_n(&phase_reset,0,__ATOMIC_ACQ_REL);
+    if(!running||(!previous_run&&!host)||(resync&&!host))local_step=0;
     previous_run=running;
     double rate=(sr>0&&sr<400000)?sr:48000;
     const float *in2=vibe_input(1);
@@ -326,7 +330,7 @@ void vibe_on_audio(const float *in,float *l,float *r,int frames){
     float target=host?t->bpm:manual;
     if(!host&&auto_on&&detector.source!=TEMPO_SEARCH&&detector.target>0)target=detector.target;
     if(host||!auto_on||!running)clock_bpm=target;
-    else {float limit=8.0f*(float)frames/(float)rate,d=target-clock_bpm;clock_bpm+=d>limit?limit:d< -limit?-limit:d;}
+    else {float limit=3.0f*(float)frames/(float)rate,d=target-clock_bpm;clock_bpm+=d>limit?limit:d< -limit?-limit:d;}
     double bpm=clock_bpm;
     unsigned mode=host?5u:auto_on?1u+detector.source:0u;
     __atomic_store_n(&tempo_view,(unsigned)(bpm*10+0.5)|(mode<<16),__ATOMIC_RELEASE);
