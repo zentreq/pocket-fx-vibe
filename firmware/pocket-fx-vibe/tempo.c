@@ -88,7 +88,7 @@ void tempo_observe(pfx_tempo *t,int credible,float bpm){
     if(!accepted){
         if(p->weak<1000)++p->weak;
         /* Never let an uncorroborated fallback drag a stable dance clock to a different metrical level. */
-        if(p->weak>=4&&t->status==INTERVAL_LOCK&&t->ticks-t->lock_tick<=100&&(p->target||t->bpm<=180)&&(!p->target||absf(t->bpm-p->target)<=p->target*0.04f)){
+        if(p->weak>=4&&t->status==INTERVAL_LOCK&&t->ticks-t->lock_tick<=100&&p->target>0&&absf(t->bpm-p->target)<=p->target*0.04f){
             p->source=TEMPO_FALLBACK;p->target=t->bpm;
         }else if(p->target>0)p->source=TEMPO_HOLD;
         else p->source=TEMPO_SEARCH;
