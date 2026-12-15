@@ -104,12 +104,12 @@ ${body}
     for(let i=0;i<6;i++)s+=rect(i*80+1,282,78,37,cell,"none",0)+label(i*80+6,296,soft[i],1.3);
     return s;
   }
-  const liveValues=[["BITS","10"],["RATE","2824"],["FX MIX","100"],["BPM","128.0"]];
-  const liveKeys=["LOOP","VINYL","FILTER","HOLD","ASSIGN","TAP"];
+  const liveValues=[["BITS","10"],["RATE","1920"],["FX MIX","67"],["BPM","128.0"]];
+  const liveKeys=["LOOP","CRUSH","LEVEL","HOLD","ASSIGN","TAP"];
   const seqKeys=["LENGTH","TOOLS","PAINT","ERASE","MUTE","TAP"];
   const editKeys=["BANK-","BANK+","ALL","AUDIT","SOUND","TAP"];
   function liveDisplay(overlay=false){
-    let s=displayFrame("LIVE","GLITCH","GLITCH GRID",overlay?["CAT-","CAT+","LOAD","","UNQUEUE","BACK"]:liveKeys,liveValues,{queued:false});
+    let s=displayFrame("LIVE","GLITCH","GLITCH GRID",overlay?["CAT-","CAT+","LOAD","","","BACK"]:liveKeys,liveValues,{queued:false});
     if(!overlay){
       for(let j=0;j<3;j++){let x=10+j*155;s+=rect(x,60,148,63,cell,"none",0)+label(x+8,78,liveKeys[j],1.6,rgb[j])+label(x+8,103,String(j+1),1.2);}
       for(let j=0;j<16;j++)s+=rect(10+j*29,133,25,17,j===4?rgb[2]:cell,"none",0);
@@ -121,14 +121,14 @@ ${body}
       s+=rect(10,133,32,17,cell,"none",0)+rect(438,133,30,17,cell,"none",0);
       s+=rect(10,160,32,20,cell,"none",0)+rect(438,160,30,20,cell,"none",0);
       s+=rect(42,57,396,140,"#242527","none",0)+rect(44,59,392,136,"#45484d","none",0)+rect(44,59,392,2,rgb[2],"none",0);
-      s+=label(54,67,"PRESET",1.3)+label(129,67,"REPEAT",1.5,rgb[2])+label(349,67,"1/23",1.3);
+      s+=label(54,67,"PRESET",1.3)+label(129,67,"STUTTER",1.5,rgb[2])+label(349,67,"1/18",1.3);
       s+=rect(52,106,376,29,"#60646a","none",0)+rect(52,106,3,29,rgb[2],"none",0)+label(62,115,"RATCHET ROLL",1.5);
-      s+=label(66,141,"NEXT PRESET",1.3)+label(54,163,"TURN DATA / CLICK TO LOAD",1.25)+label(54,180,"NEXT BAR / RETURN BACK",1.25);
+      s+=label(66,141,"STUTTER TRIPLET 2",1.3)+label(54,163,"TURN DATA / CLICK TO LOAD",1.25)+label(54,180,"NEXT BAR / RETURN BACK",1.25);
     }
     return s;
   }
   function seqDisplay(){
-    let s=displayFrame("PATTERN","BASIC","INIT",seqKeys,liveValues,{dirty:true,queued:false});
+    let s=displayFrame("PATTERN","BASIC","INIT",seqKeys,[["BITS","10"],["RATE","2824"],["FX MIX","100"],["BPM","128.0"]],{dirty:true,queued:false});
     const names=["CRUSH","TREM","FILTER","DRIVE","PHASER","WAH","FUZZ","NOISE","LEVEL","LOOP"];
     for(let j=0;j<4;j++)s+=label(87+j*96,45,String(j+1),1.2);
     for(let j=0;j<10;j++){let y=58+j*14;s+=rect(8,y,464,13,j===0?panel2:"#3b3e42","none",0)+rect(8,y,3,13,rgb[j%5],"none",0)+label(16,y+2,names[j],1.25);

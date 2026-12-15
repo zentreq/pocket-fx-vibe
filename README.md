@@ -2,7 +2,7 @@
 
 A native, open-source performance audio-effects processor built with the VIBE FM SDK, based on the public [Pendel](https://github.com/hugelton/Pendel) firmware by Leo Kuroshita (Hügelton Instruments). One native WebAssembly module for browser, plugin and hardware; not FM-1 emulation.
 
-**Development status:** 0.8.1-dev software-gate candidate: next-bar recall, cancellation, dry panic/reset and lane/bar editing tools in source. Native and actual Chromium qualification is tracked in Actions; physical qualification remains separate. See [migration gates](docs/MIGRATION-0.8.md).
+**Development status:** 0.8.1-dev software-gate candidate: next-bar recall, cancellation, dry panic/reset and lane/bar editing tools in source. Native and actual pinned SDK Chromium CI passed; physical qualification remains separate. See [migration gates](docs/MIGRATION-0.8.md).
 
 ## operation manual
 
@@ -15,6 +15,8 @@ A native, open-source performance audio-effects processor built with the VIBE FM
 The permanent target controls are K1 LIVE, K2 BANK, K3 SETUP, K4 BYPASS, K5 FX, K6 SEQ. A selects effect lane, B controls master wet/dry, DATA handles navigation and confirmation, and encoders 1–4 edit the four visible values. Preset selection is BANK → turn DATA → click DATA. The physical VIBE Box is the baseline; no keyboard, pads or touchscreen required. These are the candidate's primary assignments; consult the manual for implemented details and remaining gates.
 
 ## Downloads and existing functionality
+
+[0.8.1-dev — native and Chromium tested development build](https://github.com/zentreq/pocket-fx-vibe/actions/runs/49439937784/artifacts/16832113889) · [CI](https://github.com/zentreq/pocket-fx-vibe/actions/runs/49439937784).
 
 [0.7.5-dev native-tested candidate](https://github.com/zentreq/pocket-fx-vibe/actions/runs/49424344028/artifacts/16826015620) (browser preset recall failure remains open).
 [0.7.3-dev browser-qualified fallback](https://github.com/zentreq/pocket-fx-vibe/actions/runs/49415653975/artifacts/16821275054) (actual BlackHole/Common live routing was not part of CI; use the version-specific controls).
