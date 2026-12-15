@@ -1,15 +1,19 @@
-# Hardware-first roadmap
+# Pocket FX VIBE — hardware-first roadmap
 
-I want Pocket FX to retain its own performance identity and work entirely on the VIBE Box. External pads and keys are accelerators only. Fix audibility, sound selection, tempo and sequencing first.
+The permanent interaction architecture was approved on 2026-12-15: [INTERACTION-0.8.md](INTERACTION-0.8.md). This roadmap reserves controls and workspaces; it does not imply implementation. Current firmware baseline is 0.7.5-dev. [Migration and acceptance gates](MIGRATION-0.8.md).
 
-## References (behavior/design inspiration only)
+| Milestone | Designated destination | Scope |
+|---|---|---|
+| 0.8 Workflow foundation | K1 LIVE, K2 BANK, K3 SETUP, K4 BYPASS, K5 FX, K6 SEQ | Stable controls, contextual SHIFT captions, single DATA overlays, integrated live triggers, clock/input diagnostics, no navigation side effects, quantized preset switching when tested |
+| 0.9 Connectivity | K3 SETUP; SHIFT+K3 CLOCK | MIDI learn, multiple controllers, independent routing and LED feedback, clock I/O, host-supported USB/Bluetooth, CV/pedal; explicit capabilities |
+| 1.0 Performance instrument | K1 LIVE | Original full-screen audio-reactive visuals, macros and quantized performance, CPU-aware redraw |
+| 1.1 Looper / sampling | SHIFT+K1 LOOPER | Quantized audio capture, loop slots, overdub, reverse, half-speed, freeze; visible capture button, global REC remains FX recording |
+| 1.2 Mixer / routing | SHIFT+K4 MIXER | Levels, pan, routing, input assignments, future parallel FX |
+| 1.3 Arrangement | SHIFT+K6 SONG | Scenes, pattern chains, arrangement recording, song editor |
+| Cross-cutting sequencing tools | K6 F2 TOOLS | Copy/paste, clear, undo/redo, probability, ratchets, fills, swing, automation; SHIFT+REC reserved for undo last take |
 
-[PlayLoop FM](https://github.com/zentreq/playloop-fm): the README describes context-sensitive setup pages, USB modes, Launchpad/grid control, MIDI clock in/out, Bluetooth clock roles, live punch-ins, per-step editing, undo/redo, patterns/song mode and autosave. Adopt the idea of discoverable contextual menus and safe transport; no PlayLoop code, animations, graphics, presets or BLE implementation imported. FM-1-specific USB/BLE drivers are not native VIBE APIs.
+Keep the Box the baseline. Add no new permanent key assignments without revisiting the approved architecture. Reserved keys are inert until their features exist. SAVE and individual SOUNDS remain overlays (SHIFT+K2 and SHIFT+K5). No hardware claim from simulated port results.
 
-[JIANT](https://github.com/juanjiant-bit/JIANT): the README describes full-size visual pages, four aligned parameter values and animations tied to sound, distinct section pages, arrangement and controller routing. Future Pocket FX visuals should be original: audio-reactive waveforms, motion traces or spectral shapes driven by actual effect activity, without copied characters, animations or assets. Keep the pattern grid and parameter feedback readable on 480x320. Do not copy external source or assets.
+Behavior/design references: PlayLoop FM (sync, routing, performance and undo), JIANT (original visual direction, four values), native SDK UI guide, OberVave, ECHOFIELD. No reference code, unlicensed engines, preset content or assets imported; use verified provenance. The pinned SDK does not expose a documented generic BLE discovery API; physical Bluetooth pairing is host-dependent. See [source provenance](SOURCE_PROVENANCE.md).
 
-## Connectivity menu proposal
-
-K3 MIDI/SETUP opens a page: F1 INPUT, F2 OUTPUT, F3 CLOCK, F4 MAP, F5 STATUS, F6 BACK/INPUT recovery. DATA browses settings, encoders 1–4 change context values; physical RETURN returns. Possible settings: host-managed USB/DIN input and output channel, controller learn/profile selection in supported host, clock source and output, transport/clock loop protection, controller LED feedback, panic/all-notes-off, connection status. Bluetooth availability and scanning/pairing are host/platform dependent: do not claim firmware can select BLE devices with current SDK. Browser Web MIDI and OS Bluetooth MIDI routing, physical USB-A HOST/DIN, and DAW MIDI routing have distinct capabilities. The pinned SDK provides MIDI events/output, host transport, controller mappings, CV/clock/pedal; it does not document a general BLE discovery API. Keep raw fallback opt-in and avoid duplicate events/clock loops.
-
-Later: separate full-screen LIVE FX visual page, dedicated sequencer with multibar patterns, scene recall, undo/redo, assignable physical triggers, and state-preserving parameter banks. Only after basic reliability. All code independently authored or source-provenance verified. No changes to reference repositories.
+Historical pre-0.8 roadmap: [archive](archive/ROADMAP-pre-0.8.md).
