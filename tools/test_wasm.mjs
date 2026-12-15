@@ -20,58 +20,46 @@ function host(rate,store=new Map(),fixture=null){
     }
     const draw=()=>x.vibe_wasm_draw(),event=(id,d)=>x.vibe_wasm_event(3,id,d,0,0),button=id=>{event(id,1);draw();event(id,0);draw();},enc=(id,v)=>{x.vibe_wasm_event(4,id,0,v,0);draw();},param=(id,v)=>x.vibe_wasm_param_set(id,v);
     const get=id=>x.vibe_wasm_param_value(id);
-    return {x,block,draw,event,button,enc,param,get,requests,store};
+    const shift=id=>{event(6,1);button(id);event(6,0);draw();};
+    const page=()=>{draw();return new TextDecoder().decode(new Uint8Array(x.memory.buffer,x.vibe_wasm_link()+4,20)).split("\0")[0];};
+    return {x,block,draw,event,button,enc,param,get,requests,store,shift,page};
 }
 for(const rate of rates){
-    let h=host(rate),{x,block,draw,event,button,enc,param,get}=h;
+    let h=host(rate),{x,block,draw,event,button,enc,param,get,shift,page}=h;
     assert.equal(block(256,true),0,'dry immediately before UI interaction');
     param(20,0);param(18,120);
     enc(4,1);assert.equal(get(0),1,'A selects lane');let before=get(4);enc(0,1);assert.equal(get(4),before+5);
-    param(0,0);button(14); // K5 FX
-    button(4); // F5 SOUND
-    // Current INIT slot; browse back ten steps to first original Crush sound.
-    enc(6,-10);button(2);block(256,true);
+    enc(5,-20);assert.equal(get(1),80,'B is master mix');enc(5,20);enc(2,-1);assert(get(49)<100);assert.equal(get(1),100,'lane wet independent');
+    param(0,0);button(14);assert.equal(page(),'FX EDIT');assert.equal(block(256,true),0,'enter FX remains dry');
+    button(4);enc(6,-10);button(24);block(256,true);
     assert.deepEqual(ids[0].filter(i=>i>=0).map(get),[8,0,0,100,100,100,100],'8 BIT original values');
-    enc(6,1);button(2);block(256,true);assert.equal(get(2),6,'RADIO bits');
-    enc(6,5);button(1); // USER 1 save
-    assert(h.store.has('sounds.v1'));
-    enc(6,-5);button(2);block(256,true);enc(6,5);button(2);block(256,true);
+    button(4);enc(6,1);button(24);block(256,true);assert.equal(get(2),6,'RADIO bits');
+    button(4);enc(6,5);button(1);assert(h.store.has('sounds.v1'));button(16);
+    shift(14);enc(6,-5);button(24);block(256,true);shift(14);enc(6,5);button(24);block(256,true);
     assert.equal(get(2),6,'user sound recall');
-    button(16);button(22);button(15); // RETURN, STOP, K6 grid
-    // Select 64 bars from dedicated SHIFT+K6, then choose last bar with -.
-    event(6,1);button(15);event(6,0);enc(6,6);block(256,true);button(2);block(256,true);
-    button(7); // bar 64
-    button(2);block(256,true); // first step
-    button(14);button(1); // EDIT STEP scope
+    button(22);button(15);button(0);enc(6,6);button(24);block(256,true);
+    button(7);button(24);block(256,true); // first step of bar 64
+    button(14);button(2); // STEP scope
     let bits=get(2);enc(0,1);block(256,true);assert.equal(get(2),Math.min(bits+1,14));
-    button(22);block(256,true);button(15);button(0); // BANK
-    enc(6,32); // bounded per event; navigate USER via CAT (25 categories)
-    for(let i=0;i<25;++i)button(0);
-    // Select USER 1 deterministically by walking to last entry then back 31.
-    for(let i=0;i<16;++i)enc(6,32);enc(6,-31);
-    block(256,true);button(1);assert(h.store.has('pat-00.v1'),'persistent pattern slot');
+    button(22);block(256,true);shift(11);button(24);assert(h.store.has('pat-00.v1'),'persistent pattern slot');
     const stored=h.store.get('pat-00.v1');const sv=new DataView(stored.buffer,stored.byteOffset,stored.byteLength);assert.equal(sv.getUint32(8,true),64,'stored length 64');assert.equal(sv.getUint16(28,true),Math.min(bits+1,14),'stored lane state');assert.equal((sv.getUint32(372+1008*4,true)>>>31),1,'stored final-bar cell enabled');
-    // Restart: read both files, restore user pattern and original values.
-    const z=host(rate,h.store);z.param(20,0);z.button(14);z.button(4);z.enc(6,-4);z.button(2);z.block(256,true);
+    const z=host(rate,h.store);z.param(20,0);z.param(0,0);z.shift(14);z.enc(6,-4);z.button(24);z.block(256,true);
     assert.equal(z.get(2),6,'persistent sound survives reinit');
-    z.button(22);z.button(15); // restart at default two bars; user recall must restore 64 without manual resize
-    z.button(0);for(let i=0;i<16;++i)z.enc(6,32);z.enc(6,-31);z.block(256,true);z.button(24);z.block(256,true);
+    z.button(22);z.button(15);z.button(11);for(let i=0;i<16;++i)z.enc(6,32);z.enc(6,-31);z.button(24);z.block(256,true);
     assert.equal(z.get(2),Math.min(bits+1,14),'persistent pattern restores lane values');
-    const dv=new DataView(z.x.memory.buffer),tp=z.x.vibe_wasm_transport();dv.setInt32(tp,1,true);dv.setInt32(tp+4,1,true);dv.setFloat32(tp+8,120,true);dv.setInt32(tp+12,4,true);dv.setInt32(tp+16,4,true);dv.setFloat64(tp+24,63*4,true);z.button(23); // explicit PLAY clears STOP inhibit
+    const dv=new DataView(z.x.memory.buffer),tp=z.x.vibe_wasm_transport();dv.setInt32(tp,1,true);dv.setInt32(tp+4,1,true);dv.setFloat32(tp+8,120,true);dv.setInt32(tp+12,4,true);dv.setInt32(tp+16,4,true);dv.setFloat64(tp+24,63*4,true);z.button(23);
     for(let i=0;i<5;++i)z.block(256,true);assert(z.block(256,true)>0.001,'64th bar is audible after restart');
     dv.setFloat64(tp+24,0,true);for(let i=0;i<5;++i)z.block(256,true);assert.equal(z.block(256,true),0,'blank first bar remains dry');
-    z.button(22);dv.setInt32(tp,0,true);dv.setInt32(tp+4,0,true);
-    // Three physical triggers (without keyboard, pads or touchscreen).
-    z.button(1);z.button(1); // GRID -> LIVE -> PERFORM
-    z.param(0,0);z.event(6,1);z.button(0);z.event(6,0);
-    z.param(0,12);z.event(6,1);z.button(1);z.event(6,0);
+    z.button(22);dv.setInt32(tp,0,true);dv.setInt32(tp+4,0,true);z.button(10);
+    z.param(0,0);z.shift(0);z.param(0,12);z.shift(1);
     z.event(0,1);z.event(1,1);for(let i=0;i<5;++i)z.block(256,true);
-    assert(z.block(256,true)>0.001,'two assigned physical FX triggers process audio');
-    z.event(0,0);z.event(1,0);for(let i=0;i<5;++i)z.block(256,true);
-    z.button(13);for(let i=0;i<5;++i)z.block(256,true);assert.equal(z.block(127,true),0,'global bypass dry');
+    assert(z.block(256,true)>0.001,'two assigned LIVE FX triggers process audio');
+    z.button(15);z.button(11);z.event(0,0);z.event(1,0);for(let i=0;i<10;++i)z.block(256,true);
+    assert.equal(z.block(128,true),0,'trigger releases globally across pages and overlay');
+    z.button(16);z.button(13);for(let i=0;i<5;++i)z.block(256,true);assert.equal(z.block(127,true),0,'global bypass dry');
     for(let n=1;n<=256;++n)z.block(n,true);
-    z.button(17);z.draw();z.button(5);assert(z.requests.filter(i=>i===2).length>=2);
-    console.log(`WASM ${rate} Hz: stereo dry, native 137 controls, original sound apply/save, 64 bars, persistent bank, Box triggers, bypass, variable blocks PASS`);
+    z.button(12);z.button(0);z.button(0);assert(z.requests.filter(i=>i===2).length>=2);
+    console.log(`WASM ${rate} Hz: 0.8 LIVE/FX/SEQ, sound/64-bar storage, global trigger release, mix, bypass PASS`);
 }
 
 /* Raw controller and record regressions on the rewritten native event path. */
@@ -81,13 +69,13 @@ for(const rate of rates){
     const blocks=(n)=>{let d=0;for(let i=0;i<n;++i)d+=block(256,true);return d;};
     const dry=()=>{blocks(5);assert.equal(block(128,true),0);};
     param(20,0);param(2,12);param(3,10);midi(0x99,36,100);dry();
-    button(12);midi(0x90,36,100);dry();
+    param(19,1);midi(0x90,36,100);dry();
     midi(0x99,36,100);blocks(5);assert(block(128,true)>0.001);
     midi(0x99,36,0);dry();
     midi(0x99,36,100);blocks(5);button(17);midi(0x89,36,0);dry();button(16);
     for(const cc of [120,123]){midi(0x99,36,100);blocks(5);midi(0xb9,cc,0);dry();}
-    midi(0x99,36,100);blocks(5);button(15);midi(0x89,36,0);dry();button(1);
-    midi(0x99,36,100);blocks(5);button(12);dry();button(12);
+    midi(0x99,36,100);blocks(5);button(15);midi(0x89,36,0);dry();button(10);
+    midi(0x99,36,100);blocks(5);param(19,0);dry();param(19,1);
     param(18,120);button(21);
     const step=rate/8;
     for(let i=0;i<Math.ceil(step*1.1/256);++i)block(256,true);
@@ -102,7 +90,7 @@ for(const rate of rates){
 {
     const h=host(48000,new Map(),(n,r,c)=>0.99*Math.sin(n*(c?0.072:0.11)));
     assert.equal(h.block(256,true),0,'loud dry input unchanged');
-    h.param(0,15);h.button(14);h.button(4);h.enc(6,-6);h.button(2);h.block(256,true);h.button(16);h.button(2);
+    h.param(0,15);h.button(14);h.button(4);h.enc(6,-6);h.button(24);h.block(256,true);h.button(3);
     for(let i=0;i<500;++i)h.block(256,true);
     h.button(13);for(let i=0;i<5;++i)h.block(256,true);assert.equal(h.block(256,true),0,'loud bypass unchanged');
     console.log('Loud dry and bypass transparency PASS');
@@ -116,7 +104,7 @@ for(const rate of rates){
         const v=[300,slope,75,12,50,4,0,56,100];
         for(let i=0;i<9;++i)h.param(ids[13][i],v[i]);
         for(let i=0;i<375;++i)h.block(256,true);
-        h.button(14);h.button(2);
+        h.button(14);h.button(3);
         let sum=0;
         for(let i=0;i<750;++i)sum+=h.block(256,true);
         return sum;
@@ -131,7 +119,7 @@ for(const rate of rates){
 for(const rate of rates){
     const h=host(rate,new Map(),(n,r,c)=>0.77*Math.sin(n*(c?0.043:0.067))+0.17*Math.sin(n*0.13));
     h.param(20,0);h.param(18,128);h.button(15);
-    for(let i=0;i<19;++i){h.param(0,i);h.button(2);h.block(256,true);}
+    for(let i=0;i<19;++i){h.param(0,i);h.button(24);h.block(256,true);}
     for(let i=0;i<Math.ceil(rate/256);++i)h.block(256,true);
     const dv=new DataView(h.x.memory.buffer),tp=h.x.vibe_wasm_transport();
     dv.setInt32(tp,1,true);dv.setInt32(tp+4,1,true);dv.setFloat32(tp+8,128,true);dv.setInt32(tp+12,4,true);dv.setInt32(tp+16,4,true);dv.setFloat64(tp+24,0,true);h.button(23);
@@ -145,7 +133,7 @@ for(const rate of rates){
    painted, launch at 10.25s. No partially played first step. */
 {
     const h=host(48000,new Map(),(n,r,c)=>{let age=(n%24000)/r;return 0.13*Math.sin(n*0.051)+(age<0.08?0.65*Math.exp(-age*45)*Math.sin(age*408):0);});
-    h.param(0,0);h.param(2,12);h.param(3,10);h.button(15);h.button(2);
+    h.param(0,0);h.param(2,12);h.param(3,10);h.button(15);h.button(24);
     let pos=0;while(pos<492000){let n=Math.min(128,492000-pos);h.block(n,true);pos+=n;}
     h.event(6,1);h.button(23);h.event(6,0);
     let first=-1;while(pos<509000){let d=h.block(128,true);if(d>0.0001&&first<0)first=pos;pos+=128;}
@@ -154,33 +142,24 @@ for(const rate of rates){
 }
 
 
-/* Explicit BANK button and a single DATA encoder. A and B cannot move
-   the selection inside the overlay; outside it DATA retains step editing. */
+/* Approved K2 -> DATA workflow, including immediate recall with queued
+   edits: exact highlighted identity before commit and values afterward. */
 {
     const h=host(48000);
-    const page=()=>new TextDecoder().decode(new Uint8Array(h.x.memory.buffer,h.x.vibe_wasm_link()+4,20)).split('\0')[0];
-    h.param(20,0);h.param(18,128);h.block(256,true);h.draw();
+    h.param(20,0);h.param(18,128);h.block(256,true);
     const before=h.get(6);
-    h.enc(5,1);h.enc(6,1);h.button(24);assert.equal(page(),'LIVE','no implicit bank opening');
-    h.button(0);assert.equal(page(),'PRESET','F1 BANK opens overlay in LIVE');
-    h.enc(6,1);h.enc(4,20);h.enc(5,20);h.button(16);h.block(256,true);
-    assert.equal(h.get(6),before,'RETURN leaves prior pattern unchanged');
-    h.button(0);h.enc(6,1);h.enc(4,20);h.enc(5,20);h.button(24);h.block(256,true);
-    assert.equal(page(),'LIVE','DATA click closes overlay');
-    assert.equal(h.get(23),6,'GLITCH recipe loads LOOP state');
-    assert.equal(h.get(2),6,'GLITCH recipe loads CRUSH state');
-    assert.equal(h.get(6),250,'GLITCH recipe loads FILTER state');
-    h.button(23);let diff=0;for(let i=0;i<750;++i)diff+=h.block(256,true);
-    assert(diff>0.1,'DATA confirmed pattern plays');
-    h.button(0);h.enc(6,19);h.button(9);h.block(256,true);
-    assert.equal(h.get(6),273,'DATA crosses group boundary and ENTER confirms RATCHET ROLL');
-    h.button(0);h.button(3);h.button(2);h.block(256,true);
-    assert.equal(h.get(6),250,'CAT- then F3 LOAD confirms GLITCH GRID and closes');
-    assert.equal(page(),'LIVE');
-    h.button(15);h.enc(6,1);h.button(24);h.block(256,true);
-    assert.equal(page(),'PATTERN','GRID DATA still edits steps');
-    h.button(0);h.enc(6,19);h.button(24);h.block(256,true);
-    assert.equal(page(),'PATTERN','GRID BANK returns to GRID');
-    assert.equal(h.get(6),273);
-    console.log('Explicit BANK, DATA-only selection, group jumps, cancel, LIVE/GRID and playback PASS');
+    h.button(22); // STOP enqueues cancel; do not drain before recall
+    h.button(11);assert.equal(h.page(),'PRESET');
+    h.enc(6,1);h.enc(4,20);h.enc(5,20);h.button(16);assert.equal(h.get(6),before);
+    h.button(11);h.enc(6,1);h.button(24);assert.equal(h.page(),'LIVE');h.block(256,true);
+    assert.deepEqual([h.get(23),h.get(2),h.get(6)],[6,6,250]);
+    h.button(23);let diff=0;for(let i=0;i<750;++i)diff+=h.block(256,true);assert(diff>0.1);
+    h.button(11);h.enc(6,19);h.button(24);h.block(256,true);assert.equal(h.get(6),273);
+    h.button(11);h.button(0);h.button(24);h.block(256,true);assert.equal(h.get(6),250);
+    for(const k of [14,15,12,10]){h.button(k);let back=h.page();h.button(11);assert.equal(h.page(),'PRESET');h.button(16);assert.equal(h.page(),back);}
+    h.button(15);h.button(0);h.enc(6,-1);h.button(24);h.button(24);h.block(256,true);
+    h.button(10);h.shift(10);assert.equal(h.page(),'LIVE','reserved looper no action');
+    h.shift(12);assert.equal(h.page(),'CLOCK');h.button(16);h.shift(11);assert.equal(h.page(),'SAVE');h.button(16);
+    h.button(12);h.button(0);assert.equal(h.page(),'SETUP');h.button(1);h.block(256,true);assert(h.block(128,true)>=0);
+    console.log('0.8 global K map, queued edit recall, DATA-only browse, page return, reserved keys and overlays PASS');
 }

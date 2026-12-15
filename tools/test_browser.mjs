@@ -70,7 +70,7 @@ try{
     const result=await boot();assert.equal(result.sampleRate,48000);assert.equal(result.state,'running');
     const before=await page.evaluate(async()=>{await h.delay(400);return h.rms()});
     assert(before>0.15&&before<0.30,'actual browser dry RMS '+before);
-    const reconnect=await page.evaluate(async()=>{h.inputGain(0);await h.delay(600);const silent=h.rms();h.button(5);h.inputGain(0.31);await h.delay(300);const restored=h.rms();h.inputGain(0);await h.delay(600);h.ev(3,6,1);h.button(5);h.ev(3,6,0);await h.delay(150);const test=h.rms();await h.delay(600);const after=h.rms();h.inputGain(0.31);await h.delay(250);return {silent,restored,test,after};});
+    const reconnect=await page.evaluate(async()=>{h.inputGain(0);await h.delay(600);const silent=h.rms();h.button(12);h.button(0);h.button(0);h.inputGain(0.31);await h.delay(300);const restored=h.rms();h.inputGain(0);await h.delay(600);h.button(1);await h.delay(150);const test=h.rms();await h.delay(600);const after=h.rms();h.inputGain(0.31);h.button(10);await h.delay(250);return {silent,restored,test,after};});
     assert(reconnect.silent<0.001&&reconnect.restored>0.15&&reconnect.test>0.015&&reconnect.after<0.001,JSON.stringify(reconnect));
     console.log('Actual worklet silent input recovery and explicit output test PASS',JSON.stringify(reconnect));
     const controller=await page.evaluate(async()=>{
@@ -89,19 +89,19 @@ try{
     for(const id of [23,22])assert(controller.events.some(e=>e.type===3&&e.id===id&&e.down===1));
     console.log('SDK controller translation and Launchpad LED SysEx (mock ports) PASS',JSON.stringify({levels:controller.levels,sysex:controller.sysex}));
     const bank=await page.evaluate(async()=>{
-        h.button(0);h.enc(6,1);h.enc(4,20);h.enc(5,20);h.button(24);await h.delay(150);
-        const pv=(await h.frame()).pv;return [pv[23],pv[2],pv[6]];
+        h.button(11);h.enc(6,1);h.enc(4,20);h.enc(5,20);let highlight=await h.frame();h.button(24);await h.delay(150);
+        const f=await h.frame(),pv=f.pv;return {values:[pv[23],pv[2],pv[6]],highlightLink:highlight.link,appliedLink:f.link,events:h.events.slice(-10)};
     });
-    assert.deepEqual(bank,[6,6,250],'actual worklet BANK + DATA recall');
+    console.log('BANK ordered event and frame evidence',JSON.stringify(bank));assert.deepEqual(bank.values,[6,6,250],'actual worklet BANK + DATA recall');
     console.log('Actual SDK single-encoder BANK recall PASS');
     const stored=await page.evaluate(async()=>{
         // Restore INIT before the independent storage fixture.
-        h.button(0);h.enc(6,-1);h.button(24);await h.delay(100);
+        h.button(11);h.enc(6,-1);h.button(24);await h.delay(100);
         // LEVEL gain mode produces an unambiguous silence test on the real worklet.
-        h.param(0,8);h.param(21,6);h.param(22,0);h.button(14);h.button(2);await h.delay(400);let wet=h.rms();
+        h.param(0,8);h.param(21,6);h.param(22,0);h.button(14);h.button(3);await h.delay(400);let wet=h.rms();
         h.button(4);h.enc(6,6);h.button(1);await h.delay(200);
-        h.button(22);h.button(15);h.button(2);await h.delay(150);
-        h.button(0);for(let i=0;i<16;++i)h.enc(6,32);h.enc(6,-31);await h.delay(150);h.button(1);await h.delay(250);
+        h.button(22);h.button(15);h.button(24);await h.delay(150);
+        h.ev(3,6,1);h.button(11);h.ev(3,6,0);await h.delay(150);h.button(24);await h.delay(250);
         let files=await h.flush();return {wet,files:Object.fromEntries(Object.entries(files).map(([k,v])=>[k,v.byteLength])),errors:h.errors};
     });
     assert(stored.wet<0.005,'actual browser sustained wet gain RMS '+stored.wet);
@@ -109,8 +109,8 @@ try{
     console.log('Actual SDK AudioWorklet stereo processing and IndexedDB writes PASS',JSON.stringify({dryRms:before,wetRms:stored.wet,files:stored.files}));
     await boot();
     const restored=await page.evaluate(async()=>{
-        h.param(20,0);h.param(0,8);h.button(14);h.button(4);h.enc(6,-4);h.button(2);await h.delay(200);
-        const sound=(await h.frame()).pv;h.button(22);h.button(15);h.button(0);
+        h.param(20,0);h.param(0,8);h.button(14);h.button(4);h.enc(6,-4);h.button(24);await h.delay(200);
+        const sound=(await h.frame()).pv;h.button(22);h.button(15);h.button(11);
         for(let i=0;i<16;++i)h.enc(6,32);h.enc(6,-31);await h.delay(200);h.button(24);await h.delay(200);
         const pattern=(await h.frame()).pv;const led=(await h.led()).pad0;
         return {sound:[sound[21],sound[22]],pattern:[pattern[21],pattern[22]],led,errors:h.errors};

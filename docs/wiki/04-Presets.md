@@ -2,19 +2,19 @@
 
 [Index](Home.md) · [Previous](03-Getting-started.md) · [Next](05-Live-performance.md)
 
-**Applies to 0.7.5-dev.** Native candidate; browser preset recall regression remains open. On the physical Box, SDK-reserved SHIFT combinations require host verification. See [version 0.8 preview](13-Architecture-0.8.md) for the approved, not-yet-released mapping.
+**Applies to 0.8.0-dev — migration candidate, qualification pending.** Immediate recall only; next-bar recall, full panic and advanced tools remain open. See [migration gates](https://github.com/zentreq/pocket-fx-vibe/blob/main/docs/MIGRATION-0.8.md).
 
 ## 4.1 multi-FX patterns
 
-A pattern contains active steps, each lane's settings, the first two automated values per painted cell and three performance trigger assignments. A sound is only an individual lane's setting. Loading one is not equivalent to loading the other.
+A pattern contains enabled steps, lane settings, first two automated values per painted cell and three performance assignments. A sound is one lane's settings.
 
-Press F1 BANK from LIVE or GRID. DATA rotates through all entries; F1 CAT and F4/F5 CAT−/+ jump categories. The overlay displays the highlighted entry and group-local position; the strip underneath indicates the active entry. Click DATA or F3 LOAD to recall and close. RETURN cancels an unconfirmed browse. A/B do not browse the multi-FX list. While stopped, press PLAY to hear the sequence; current recall is immediate rather than guaranteed next-bar quantized.
+K2 BANK opens an overlay on the current workspace. Turn DATA through entries; F1 CAT− / F2 CAT+ jump categories. Highlighted candidate is separate from active name. Click DATA or F3 LOAD to apply and close, RETURN cancels. A/B inactive inside browser. Confirmed recall replaces preceding queued edits and clears latch/audition; momentary trigger releases retain their original lane. Recall is immediate, not next-bar quantized.
 
 ![Preset overlay](assets/bank.svg)
 
 ## 4.2 groups
 
-The bank contains 440 factory entries including INIT plus 32 user slots. The group counts are taken from the firmware data.
+440 factory entries including INIT plus 32 user slots.
 
 | Group | Entries |
 |---|---:|
@@ -45,13 +45,12 @@ The bank contains 440 factory entries including INIT plus 32 user slots. The gro
 | USER | 32 |
 | BASIC | 1 |
 
-BASIC contains INIT, which clears the factory sequence. Factory phrases expand or truncate to the selected length; loading a user slot restores its saved length.
+
+BASIC contains INIT. Factory phrases adapt to current length; user recall restores saved length.
 
 ## 4.3 individual sounds
 
-Press K5 FX, choose a lane using A, then F5 SOUND. Turn DATA (or B in this older menu) to highlight a sound, press F3 APPLY to load it, RETURN to leave. B also cycles sounds in EDIT. Each core family has six named factory sounds, four user slots and INIT. The five additional effects have their own simple variations. Individual sounds change lane-wide settings and the two automated values on painted steps for that lane. They do not replace the complete pattern. Preview can occur while stopped.
-
-See [effect reference](08-Effects-reference.md) for factory sound names.
+Select lane with A. SHIFT+K5 or FX F5 SOUND: turn DATA, click to load/close, RETURN cancels. No automatic audition; FX F4 AUDIT explicitly toggles selected lane. Six factory sounds per core family, four user slots and INIT. Extras have simple variations. Individual sounds change the selected lane and its painted primary pairs. F2 SAVE in sound overlay saves USER 1–4; second SAVE confirms overwrite.
 
 ---
 

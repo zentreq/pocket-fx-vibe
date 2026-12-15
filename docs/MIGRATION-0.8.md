@@ -1,10 +1,14 @@
 # 0.8 interaction migration — implementation and acceptance gates
 
-Approved architecture: [INTERACTION-0.8.md](INTERACTION-0.8.md), 2026-12-15. Baseline firmware is 0.7.5-dev, 64c5a69f5c72fd3f850b49061f7f4cda5d68aa6f. This document is a backlog, not a claim that implementation has started. Do not publish a 0.8 binary merely because the architecture is approved.
+Approved architecture: [INTERACTION-0.8.md](INTERACTION-0.8.md), 2026-12-15. Baseline firmware is 0.7.5-dev, 64c5a69f5c72fd3f850b49061f7f4cda5d68aa6f. Implementation has started with 0.8.0-dev. This is the acceptance backlog, not a qualified release. Do not publish a 0.8 binary merely because the architecture is approved.
 
 ## Gate 0 — baseline and known regression
 
 Native 0.7.5 CI succeeded; actual Chromium browser BANK+DATA recall assertion failed in [run 49424344028](https://github.com/zentreq/pocket-fx-vibe/actions/runs/49424344028): expected LOOP/CRUSH/FILTER [6,6,250], received [5,12,273]. Root cause not established. Reproduce in actual SDK worklet with ordered event logging, highlighted ID, applied ID and parameter snapshots. Verify the SDK event translator and menu navigation; do not weaken the assertion or label it a test-only issue without evidence. Retain last browser-qualified 0.7.3 as fallback (with old control map). Record version-specific results separately from roadmap. Preserve native audio regression suite and existing saved slot schema.
+
+## Candidate implementation — 0.8.0-dev
+
+A: global K routing, centralized contextual action/caption table, SHIFT labels, host Play Keys opt-out, DATA-only modal navigation, context help in source. B: direct LIVE triggers with release ownership, B master mix, independent lane mix, phase/active-lane display, explicit audition. C: SEQ/FX separation, length/assign/sound/save overlays, confirmed shortening, stopped paint/erase; TOOLS placeholder only. D: six SETUP sections, input retry/output test, raw MIDI toggle, clock options and explicit local beat/bar align; advanced routing not implemented. Gate 0: suspected busy-queue rejection addressed by recall cutoff with audio-owned queue cursor; native and actual browser test added, verification pending. E/F open: atomic boundary/identity commit, quantized recall and cancel, full panic, advanced tool implementation, visual and host/hardware acceptance. No DSP algorithms or preset/parameter schema changes.
 
 ## Ordered work
 

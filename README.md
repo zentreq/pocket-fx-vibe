@@ -2,7 +2,7 @@
 
 A native, open-source performance audio-effects processor built with the VIBE FM SDK, based on the public [Pendel](https://github.com/hugelton/Pendel) firmware by Leo Kuroshita (Hügelton Instruments). One native WebAssembly module for browser, plugin and hardware; not FM-1 emulation.
 
-**Development status:** 0.8 interaction architecture approved on 2026-12-15; implementation pending. Current source firmware is 0.7.5-dev. Native tests passed, but the subsequent browser preset recall regression failed ([CI](https://github.com/zentreq/pocket-fx-vibe/actions/runs/49424344028)); do not present that candidate as fully browser-qualified.
+**Development status:** 0.8.0-dev migration candidate in source. Permanent control architecture and basic workspaces implemented; CI qualification, quantized preset switching, full panic and advanced tools remain open. See [migration gates](docs/MIGRATION-0.8.md).
 
 ## operation manual
 
@@ -12,7 +12,7 @@ A native, open-source performance audio-effects processor built with the VIBE FM
 
 [**Approved interaction architecture**](docs/INTERACTION-0.8.md) · [Migration and acceptance gates](docs/MIGRATION-0.8.md) · [Current/version-specific controls](docs/CONTROLS.md) · [Roadmap](docs/ROADMAP.md)
 
-The permanent target controls are K1 LIVE, K2 BANK, K3 SETUP, K4 BYPASS, K5 FX, K6 SEQ. A selects effect lane, B controls master wet/dry, DATA handles navigation and confirmation, and encoders 1–4 edit the four visible values. Preset selection is BANK → turn DATA → click DATA. The physical VIBE Box is the baseline; no keyboard, pads or touchscreen required. These are approved target assignments, not the current binary's controls.
+The permanent target controls are K1 LIVE, K2 BANK, K3 SETUP, K4 BYPASS, K5 FX, K6 SEQ. A selects effect lane, B controls master wet/dry, DATA handles navigation and confirmation, and encoders 1–4 edit the four visible values. Preset selection is BANK → turn DATA → click DATA. The physical VIBE Box is the baseline; no keyboard, pads or touchscreen required. These are the candidate's primary assignments; consult the manual for implemented details and remaining gates.
 
 ## Downloads and existing functionality
 

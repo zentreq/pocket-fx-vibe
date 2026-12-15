@@ -2,34 +2,29 @@
 
 [Index](Home.md) · [Previous](02-Controls.md) · [Next](04-Presets.md)
 
-**Applies to 0.7.5-dev.** Native candidate; browser preset recall regression remains open. On the physical Box, SDK-reserved SHIFT combinations require host verification. See [version 0.8 preview](13-Architecture-0.8.md) for the approved, not-yet-released mapping.
+**Applies to 0.8.0-dev — migration candidate, qualification pending.** Immediate recall only; next-bar recall, full panic and advanced tools remain open. See [migration gates](https://github.com/zentreq/pocket-fx-vibe/blob/main/docs/MIGRATION-0.8.md).
 
 ## 3.1 load pocket fx
 
-Get a versioned archive from the [repository](https://github.com/zentreq/pocket-fx-vibe). Unpack the outer archive. Load the WASM through the native [Firmware Hub playground](https://thefirmwarehub.com/lab/) or use the inner firmware ZIP with a compatible VIBE plugin according to that host's instructions. Do not flash an FM-1 or Pocket device with this native module. 0.7.5 has a known browser preset-selection regression; 0.7.3 is a browser-qualified fallback with a different browser interaction.
+Get a versioned archive from the [repository](https://github.com/zentreq/pocket-fx-vibe). Unpack the outer archive. Load the WASM in the native [Firmware Hub playground](https://thefirmwarehub.com/lab/) or use the inner firmware ZIP with a compatible VIBE plugin. This candidate is not yet a qualified release; check CI and use matching instructions. Do not flash an FM-1 or Pocket device with this native module.
 
 ## 3.2 hear your input
 
-1. Set output volume low and choose a physical speaker/headphone output.
-2. Select your audio input in the host, then start playback of a source.
-3. Confirm IN and OUT meters move. INIT passes dry audio without starting the sequencer.
-4. If silent, press F6 INPUT. If still silent, follow [troubleshooting](12-Troubleshooting.md).
-
 ![Audio routing](assets/audio-routing.svg)
 
-For Common on macOS, send Common to BlackHole 2ch and choose BlackHole 2ch as the browser input. Browser output must go to speakers/headphones, not back to BlackHole. Use the same sample rate when possible.
+Set monitoring volume low. Select physical speaker/headphone output and audio input in the host, then start source playback. IN and OUT should move even when stopped. For Common on macOS, send Common to BlackHole 2ch and select BlackHole 2ch as browser input; browser output must go to speakers/headphones. If silent, K3 SETUP → F1 AUDIO → F1 INPUT requests input; F2 TEST plays a quiet output-only tone.
 
-## 3.3 your first rhythmic effect
+## 3.3 first rhythmic effect
 
 ![Preset selection sequence](assets/bank.svg)
 
-1. From LIVE, press **F1 BANK**.
-2. Turn DATA one step from INIT to GLITCH GRID. The selected name appears in the overlay.
-3. Click DATA to load it; the overlay closes. Check the active preset strip. If the wrong preset loads, stop and consult the known issue in [troubleshooting](12-Troubleshooting.md).
-4. Press PLAY. The pattern now activates effects on its programmed steps.
-5. Turn knob 3 to reduce overall wet mix. K4 bypasses the rack. STOP stops the effect sequence, not the input audio.
+1. Press K2 BANK.
+2. Turn DATA one step from fresh INIT to GLITCH GRID.
+3. Click DATA to load; the overlay closes. Check active preset identity.
+4. Press PLAY.
+5. Turn B to reduce overall wet mix; K4 bypasses. STOP stops sequence, not monitoring.
 
-Try another pattern, then return to INIT for a clean starting point. A selected sound is not necessarily active: a step, manual trigger or audition must activate its lane.
+Browse another pattern while playing; it should not change audio until confirmed. This candidate applies immediately, not next-bar quantized.
 
 ---
 

@@ -2,7 +2,7 @@
 
 ![Pocket FX VIBE manual cover](assets/cover.svg)
 
-**Manual revision 2026-12-15 · firmware 0.7.5-dev · 0.8 architecture preview**
+**Manual revision 2026-12-15 · firmware 0.8.0-dev · migration candidate**
 
 Pocket FX turns incoming sound into rhythmic, playable effects. Work with a live input, arrange effects in a step pattern, and perform changes without recording the incoming audio itself.
 
@@ -45,9 +45,10 @@ The physical VIBE Box is the reference. All instructions use its own buttons and
 
 | Version | Status |
 |---|---|
-| 0.7.5-dev | Current source and native-tested candidate; browser preset recall regression unresolved |
+| 0.8.0-dev | Development migration candidate; qualification pending |
+| 0.7.5-dev | Older native-tested candidate; browser preset recall regression |
 | 0.7.3-dev | Browser-qualified fallback; older controls |
-| 0.8 | Approved architecture; not yet implemented |
+| 0.8 release | Approved architecture; remaining gates open |
 
 [Source and downloads](https://github.com/zentreq/pocket-fx-vibe) · [Qualification reports](https://github.com/zentreq/pocket-fx-vibe/tree/main/docs) · [Current control contract](https://github.com/zentreq/pocket-fx-vibe/blob/main/docs/INTERACTION-0.8.md)
 

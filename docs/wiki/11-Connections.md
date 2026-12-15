@@ -2,15 +2,15 @@
 
 [Index](Home.md) · [Previous](10-Saving.md) · [Next](12-Troubleshooting.md)
 
-**Applies to 0.7.5-dev.** Native candidate; browser preset recall regression remains open. On the physical Box, SDK-reserved SHIFT combinations require host verification. See [version 0.8 preview](13-Architecture-0.8.md) for the approved, not-yet-released mapping.
+**Applies to 0.8.0-dev — migration candidate, qualification pending.** Immediate recall only; next-bar recall, full panic and advanced tools remain open. See [migration gates](https://github.com/zentreq/pocket-fx-vibe/blob/main/docs/MIGRATION-0.8.md).
 
 ## 11.1 audio
 
-Pocket FX accepts host-provided stereo or mono audio. For a Mac virtual loopback, use Common → BlackHole 2ch → VIBE input → physical output as shown in [getting started](03-Getting-started.md). Avoid routing output back into the virtual input. In a plugin, route an audio track through the effect and use the DAW's monitoring and transport controls.
+K3 SETUP offers AUDIO, CLOCK, MIDI, CTRL, CV/PED and SYSTEM. AUDIO F1 INPUT / F2 TEST. Host manages routing. CTRL displays mapping information; CV/PED is informational. RETURN returns to SETUP, then LIVE.
 
 ## 11.2 raw MIDI
 
-K3 enables raw MIDI fallback. It responds to MIDI channel 10, notes 36–51; note-on activates and note-off or velocity zero releases. CC120/123 on channel 10 clear raw holds. In LIVE/PERFORM these notes address lanes 0–15 in the order shown below; in GRID they select/toggle steps. Leave raw MIDI off when the host already translates your controller into pad events, to avoid duplicates.
+K3 → F3 MIDI → F1 RAW ON/OFF. Raw fallback channel 10, notes 36–51; note-on activates, note-off or velocity zero releases. CC120/123 clear raw holds. LIVE notes map lanes 0–15; SEQ notes toggle steps. Use host mapping OR raw fallback.
 
 | Notes | Lanes |
 |---|---|
@@ -19,17 +19,13 @@ K3 enables raw MIDI fallback. It responds to MIDI channel 10, notes 36–51; not
 | 44–47 | LEVEL, LOOP, VARSPEED, GRAIN |
 | 48–51 | RING, VINYL, SPECTRUM, TONAL |
 
-The remaining three lanes are available with A and assigned triggers.
-
 ## 11.3 Launchpad Mini MK3
 
-Choose the controller using the host's supported mapping. The pinned SDK translator and LED SysEx output have been tested with simulated ports. Actual controller connection and LED behavior remain to be tested. The firmware's sixteen pad states show selected-lane steps in GRID or manual activity in LIVE.
+Host controller mapping. Prior pinned SDK tests verified translated input and LED SysEx with simulated ports, not a physical device. Pads show selected-lane steps in SEQ or manual activity in LIVE.
 
 ## 11.4 M-VAVE SMC-PAD Pocket
 
-Use the project's [configured profile](https://github.com/zentreq/pocket-fx-vibe/blob/main/controllers/smc-pad-pocket-configured.json) if your host supports it. Configure pads for channel 10 notes 36–51; profile notes 52/53 map PLAY/STOP. This is a chosen configuration, not verified factory mapping. Bluetooth pairing is managed by the host or OS; no firmware-specific BLE scanning/pairing or verified SMC LED protocol exists. Multiple independent controller routing belongs to milestone 0.9.
-
-See [MIDI implementation notes](https://github.com/zentreq/pocket-fx-vibe/blob/main/docs/MIDI.md) for qualification and limitations.
+[Configured profile](https://github.com/zentreq/pocket-fx-vibe/blob/main/controllers/smc-pad-pocket-configured.json): channel 10, notes 36–51, 52/53 PLAY/STOP. Not verified factory mapping or device-specific LED protocol. Pair in host/OS. Multiple controller routing, MIDI learn, clock output and CV/pedal mapping remain future work.
 
 ---
 

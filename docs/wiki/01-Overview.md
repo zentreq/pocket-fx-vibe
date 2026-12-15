@@ -2,27 +2,23 @@
 
 [Index](Home.md) · [Next](02-Controls.md)
 
-**Applies to 0.7.5-dev.** Native candidate; browser preset recall regression remains open. On the physical Box, SDK-reserved SHIFT combinations require host verification. See [version 0.8 preview](13-Architecture-0.8.md) for the approved, not-yet-released mapping.
+**Applies to 0.8.0-dev — migration candidate, qualification pending.** Immediate recall only; next-bar recall, full panic and advanced tools remain open. See [migration gates](https://github.com/zentreq/pocket-fx-vibe/blob/main/docs/MIGRATION-0.8.md).
 
 ## 1.1 the box
 
 ![Control surface schematic](assets/box.svg)
 
-The display is 480 × 320 pixels. The six F keys correspond to the captions along the bottom of the display. Six K keys provide frequently used actions. The large DATA encoder can be pressed. A, B and 1–4 are endless encoders. The physical output volume belongs to the host, not Pocket FX.
-
-The Box has no built-in keyboard or grid of performance pads. A browser or connected controller may show more controls. Use the physical control inventory when following the guide.
+The display is 480 × 320. Six white F buttons correspond to the bottom captions; six pastel RGB K buttons select permanent areas or bypass. DATA turns and clicks; A, B and 1–4 rotate. VOLUME belongs to the host. The charcoal enclosure, light wood side strips and white/pastel controls in this flat schematic follow the supplied VIBE Box reference. Dimensions are illustrative. No built-in pads or keyboard.
 
 ## 1.2 connections
 
-For physical hardware, consult the [VIBE hardware guide](https://github.com/Vibe-FM-SDK/vibe-fm-sdk/blob/af3ca4e2d4ee30ed088253c0dd60cf5ebf12d324/HARDWARE.md). The host is responsible for input/output configuration, USB/DIN devices, CV/clock/pedal capabilities and power. Pocket FX requests line input and linked stereo. Single-channel input is monitored on both output channels.
+Consult the [VIBE hardware guide](https://github.com/Vibe-FM-SDK/vibe-fm-sdk/blob/af3ca4e2d4ee30ed088253c0dd60cf5ebf12d324/HARDWARE.md). Pocket FX requests linked stereo line input; mono is monitored on both channels. K3 SETUP opens connection information.
 
 ## 1.3 signal path
 
 ![Signal flow](assets/signal-flow.svg)
 
-Audio passes through active effect lanes. Each effect has an individual mix, followed by master wet/dry. Bypass returns clean monitoring. The sequencer and manual triggers decide which lanes are active; they do not generate music on their own. Delay/reverb can retain tails after a step. At startup with INIT and no triggers the output should be dry.
-
-The diagram simplifies the serial order: five licensed Pendel additions are processed before the independently authored core rack. It is not a patch-routing interface.
+Active lanes process the input. Individual lane mixes precede B master wet/dry; K4 bypasses the rack. Steps and manual triggers decide which lanes are active. INIT should pass dry audio before any button press. The five licensed Pendel additions precede the independently authored core rack. No freely reorderable or parallel mixer exists yet.
 
 ---
 
