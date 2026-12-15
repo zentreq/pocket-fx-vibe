@@ -764,6 +764,7 @@ void vibe_on_draw(uint16_t *fb){
     vg_text(__atomic_load_n(&tone_active,__ATOMIC_ACQUIRE)?"TEST OUT":input_caption(),395,28,VG_SMALL,(__atomic_load_n(&input_word,__ATOMIC_ACQUIRE)&8u)?0x68c8b7:0xe6a45e,0);vg_text(vibe_param_get(P_BYPASS)>0.5f?"BYPASS":active?"FX ON":"DRY",395,44,VG_SMALL,active?0x68c8b7:0x9caab5,0);
     unsigned meters=__atomic_load_n(&meters_word,__ATOMIC_ACQUIRE);vg_text("IN",276,7,VG_SMALL,0x9caab5,0);vg_text("OUT",276,22,VG_SMALL,0x9caab5,0);
     vg_rect(304,10,66,7,0x29343e);vg_rect(304,25,66,7,0x29343e);vg_rect(304,10,66*(meters&255u)/255,7,0x68c8b7);vg_rect(304,25,66*((meters>>8)&255u)/255,7,0xe6a45e);
+    char master[16];vg_text("WET",10,26,VG_SMALL,0x9caab5,0);vg_text(vg_ftoa(vibe_param_get(P_MIX),0,master),48,25,VG_SMALL,0xf2f2f2,0);
     if(recording)vg_circle(150,16,4,0xf36b72);
     char bar[12],len[12];vg_text(vg_itoa(edit_bar+1,bar),10,44,VG_SMALL,0xf2f2f2,0);vg_text("/",28,44,VG_SMALL,0x9caab5,0);vg_text(vg_itoa(sequence_bars,len),38,44,VG_SMALL,0xf2f2f2,0);
     if(view==EDIT){
@@ -788,7 +789,7 @@ void vibe_on_draw(uint16_t *fb){
         vg_text(heads[view-SETUP],10,68,VG_BIG,color,0);
         const char *rows[4]={0};
         if(view==SETUP){rows[0]="Choose one of the six sections below.";rows[1]="Audio and clock use the native host.";rows[2]="Unsupported routing is not enabled.";}
-        else if(view==AUDIO){rows[0]="Line input / linked stereo";rows[1]="INPUT requests host stream";rows[2]="TEST: quiet output-only tone";rows[3]=input_caption();}
+        else if(view==AUDIO){rows[0]="Line input / linked stereo";rows[1]="INPUT requests host stream";rows[2]="TEST: quiet output-only tone";}
         else if(view==MIDI){rows[0]="Raw fallback: channel 10, notes 36-51";rows[1]=vibe_param_get(P_RAW_MIDI)>0.5f?"Raw MIDI enabled":"Raw MIDI disabled";rows[2]="Use host mapping OR raw fallback";}
         else if(view==CTRL){rows[0]="Host controller mapping / LEDs";rows[1]="Launchpad and configured SMC profile";rows[2]="Pair and select devices in host";}
         else if(view==CV){rows[0]="CV and pedal mapping not implemented";rows[1]="Host capabilities vary";}

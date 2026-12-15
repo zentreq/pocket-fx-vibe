@@ -16,7 +16,7 @@
 | 1–4 | Four labeled values; SHIFT fine adjustment |
 | VOLUME | Host output level |
 
-LIVE/SEQ: 1/2 primary values, 3 lane mix, 4 local BPM. FX: current parameter bank. Menus suspend unrelated encoder edits.
+LIVE/SEQ: 1/2 primary values, 3 lane mix, 4 local BPM. FX: current parameter bank. Menus suspend unrelated encoder edits. Master wet is displayed in the common header.
 
 ## 2.2 permanent K keys
 

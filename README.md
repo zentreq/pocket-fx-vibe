@@ -2,7 +2,7 @@
 
 A native, open-source performance audio-effects processor built with the VIBE FM SDK, based on the public [Pendel](https://github.com/hugelton/Pendel) firmware by Leo Kuroshita (Hügelton Instruments). One native WebAssembly module for browser, plugin and hardware; not FM-1 emulation.
 
-**Development status:** 0.8.0-dev migration candidate in source. Permanent control architecture and basic workspaces implemented; CI qualification, quantized preset switching, full panic and advanced tools remain open. See [migration gates](docs/MIGRATION-0.8.md).
+**Development status:** 0.8.0-dev migration candidate in source. Permanent control architecture and basic workspaces implemented; The first candidate passed native and Chromium CI; final display refinement is being qualified. Quantized preset switching, full panic and advanced tools remain open. See [migration gates](docs/MIGRATION-0.8.md).
 
 ## operation manual
 

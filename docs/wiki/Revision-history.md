@@ -6,6 +6,10 @@
 
 Permanent K map, DATA-only overlays, direct LIVE triggers, B master wet, SEQ/FX separation, contextual SHIFT captions, SETUP audio/clock/MIDI and user save overlays in candidate source. Recall can replace preceding queued edits. Immediate recall only; full panic, quantized recall, advanced tools and hardware qualification remain open. Flat VIBE Box reference artwork: charcoal enclosure, wood sides, ivory controls and pastel K keys. All affected chapters updated in the same change; CI qualification pending.
 
+## 0.8 display refinement
+
+The shared header now shows B master wet on every workspace; removed the duplicate AUDIO signal status that overlapped the active preset strip. Native and actual Chromium worklet qualification of the preceding candidate passed, including ordered BANK/GLITCH GRID recall and IndexedDB reload. The refined display is checked again by CI.
+
 ## manual revision 2026-12-15
 
 Initial numbered operation manual based on firmware 0.7.5-dev (source commit `64c5a69f5c72fd3f850b49061f7f4cda5d68aa6f`), 0.7.3 qualification notes, the pinned SDK and approved 0.8 architecture (commit `7b9b6f60388416cc3f824d365ef95fba79079414`). Covers current functions separately from future design. Known 0.7.5 browser preset recall failure remains open. Diagrams are independently drawn explanatory schematics, not hardware measurements or captured screen images.
