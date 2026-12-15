@@ -4,6 +4,10 @@ A native, open-source performance audio-effects processor built with the VIBE FM
 
 **Development status:** 0.8 interaction architecture approved on 2026-12-15; implementation pending. Current source firmware is 0.7.5-dev. Native tests passed, but the subsequent browser preset recall regression failed ([CI](https://github.com/zentreq/pocket-fx-vibe/actions/runs/49424344028)); do not present that candidate as fully browser-qualified.
 
+## operation manual
+
+[GitHub Wiki](https://github.com/zentreq/pocket-fx-vibe/wiki) · [Versioned manual source](docs/wiki/Home.md). Numbered chapters, original diagrams and current-version workflows. The Wiki publisher synchronizes the reviewed manual source; publication status is reported in Actions.
+
 ## 0.8 interaction contract
 
 [**Approved interaction architecture**](docs/INTERACTION-0.8.md) · [Migration and acceptance gates](docs/MIGRATION-0.8.md) · [Current/version-specific controls](docs/CONTROLS.md) · [Roadmap](docs/ROADMAP.md)
