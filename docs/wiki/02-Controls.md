@@ -2,7 +2,7 @@
 
 [Index](Home.md) · [Previous](01-Overview.md) · [Next](03-Getting-started.md)
 
-**Applies to 0.8.0-dev — migration candidate, qualification pending.** Immediate recall only; next-bar recall, full panic and advanced tools remain open. See [migration gates](https://github.com/zentreq/pocket-fx-vibe/blob/main/docs/MIGRATION-0.8.md).
+[0.8.0-dev · version notes](Home.md#versions-and-status)
 
 ## 2.1 encoders
 
@@ -21,6 +21,8 @@ LIVE/SEQ: 1/2 primary values, 3 lane mix, 4 local BPM. FX: current parameter ban
 ## 2.2 permanent K keys
 
 ![Permanent K keys](assets/architecture.svg)
+
+*Secondary functions marked with an asterisk are reserved.*
 
 | Key | Press | SHIFT |
 |---|---|---|

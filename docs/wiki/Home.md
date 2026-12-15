@@ -2,7 +2,7 @@
 
 ![Pocket FX VIBE manual cover](assets/cover.svg)
 
-**Manual revision 2026-12-15 · firmware 0.8.0-dev · migration candidate**
+0.8.0-dev · operation guide · 15 December 2026
 
 Pocket FX turns incoming sound into rhythmic, playable effects. Work with a live input, arrange effects in a step pattern, and perform changes without recording the incoming audio itself.
 
@@ -45,15 +45,17 @@ The physical VIBE Box is the reference. All instructions use its own buttons and
 
 | Version | Status |
 |---|---|
-| 0.8.0-dev | Development migration candidate; qualification pending |
+| 0.8.0-dev | Development candidate; first integration passed native and Chromium CI, physical qualification and remaining gates pending |
 | 0.7.5-dev | Older native-tested candidate; browser preset recall regression |
 | 0.7.3-dev | Browser-qualified fallback; older controls |
 | 0.8 release | Approved architecture; remaining gates open |
 
 [Source and downloads](https://github.com/zentreq/pocket-fx-vibe) · [Qualification reports](https://github.com/zentreq/pocket-fx-vibe/tree/main/docs) · [Current control contract](https://github.com/zentreq/pocket-fx-vibe/blob/main/docs/INTERACTION-0.8.md)
 
+The current candidate uses immediate preset recall; next-bar recall, full panic and advanced tools are still pending. [Implementation and qualification gates](https://github.com/zentreq/pocket-fx-vibe/blob/main/docs/MIGRATION-0.8.md).
+
 ## reading this guide
 
-Bold key names refer to physical controls or on-screen labels. **Turn DATA** means rotate the large encoder. **Click DATA** means press it once. **SHIFT + key** means hold SHIFT while pressing that key. The drawings are original explanatory schematics, not photographs or actual firmware screenshots. Actual host and device behavior may differ where noted.
+Bold key names refer to physical controls or on-screen labels. **Turn DATA** means rotate the large encoder. **Click DATA** means press it once. **SHIFT + key** means hold SHIFT while pressing that key. The illustrations are transparent, theme-aware SVG schematics; display lettering is original 7-row pixel geometry, not an actual firmware capture. Actual host and device behavior may differ where noted.
 
 This manual is maintained with the firmware. [Revision history](Revision-history.md) records each operational change.

@@ -2,6 +2,10 @@
 
 [Index](Home.md) · [Previous](13-Architecture-0.8.md)
 
+## Visual system — 2026-12-15
+
+All 14 diagrams redrawn as flat transparent SVG, with neutral gray displays, charcoal hardware, ivory buttons, pastel K keys and wood sides. External diagram typography prefers locally available Univers Light and falls back to Helvetica/Arial. Pixel lettering within display areas is independently drawn in a 7-row grid; SIDEKICK's TX-6-style documentation was reviewed as a visual reference only, with no imported glyph data. GitHub Wiki prose retains the platform font because custom page CSS is unsupported. No font files embedded or distributed. Repeated development banners shortened to a version-notes link. Added generation and two-theme visual layout checks. No operational change: documentation and illustration refinement only.
+
 ## 0.8.0-dev migration candidate — 2026-12-15
 
 Permanent K map, DATA-only overlays, direct LIVE triggers, B master wet, SEQ/FX separation, contextual SHIFT captions, SETUP audio/clock/MIDI and user save overlays in candidate source. Recall can replace preceding queued edits. Immediate recall only; full panic, quantized recall, advanced tools and hardware qualification remain open. Flat VIBE Box reference artwork: charcoal enclosure, wood sides, ivory controls and pastel K keys. All affected chapters updated in the same change; CI qualification pending.

@@ -17,6 +17,19 @@ jobs:
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before || '' }}
         run: python3 tools/wiki_manual.py --base "$BASE"
+      - name: Verify reproducible SVG assets
+        run: node tools/draw_manual.mjs --check
+      - name: Check diagram geometry in Chromium, both themes
+        run: |
+          npm install --no-save --no-package-lock playwright@1.51.1
+          node tools/test_manual_svg.mjs
+      - name: Retain mobile and desktop visual proofs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: operation-manual-visual-proof
+          path: manual-preview/
+          if-no-files-found: ignore
   publish:
     needs: validate
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'

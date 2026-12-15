@@ -2,13 +2,13 @@
 
 [Index](Home.md) · [Next](02-Controls.md)
 
-**Applies to 0.8.0-dev — migration candidate, qualification pending.** Immediate recall only; next-bar recall, full panic and advanced tools remain open. See [migration gates](https://github.com/zentreq/pocket-fx-vibe/blob/main/docs/MIGRATION-0.8.md).
+[0.8.0-dev · version notes](Home.md#versions-and-status)
 
 ## 1.1 the box
 
 ![Control surface schematic](assets/box.svg)
 
-The display is 480 × 320. Six white F buttons correspond to the bottom captions; six pastel RGB K buttons select permanent areas or bypass. DATA turns and clicks; A, B and 1–4 rotate. VOLUME belongs to the host. The charcoal enclosure, light wood side strips and white/pastel controls in this flat schematic follow the supplied VIBE Box reference. Dimensions are illustrative. No built-in pads or keyboard.
+The display is 480 × 320. Six white F buttons correspond to the bottom captions; six pastel RGB K buttons select permanent areas or bypass. DATA turns and clicks; A, B and 1–4 rotate. VOLUME belongs to the host. The Box has no built-in pads or keyboard. The drawing is a simplified control map, not a measured hardware drawing.
 
 ## 1.2 connections
 

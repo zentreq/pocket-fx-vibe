@@ -2,7 +2,7 @@
 
 [Index](Home.md) · [Previous](04-Presets.md) · [Next](06-Sequencer.md)
 
-**Applies to 0.8.0-dev — migration candidate, qualification pending.** Immediate recall only; next-bar recall, full panic and advanced tools remain open. See [migration gates](https://github.com/zentreq/pocket-fx-vibe/blob/main/docs/MIGRATION-0.8.md).
+[0.8.0-dev · version notes](Home.md#versions-and-status)
 
 ## 5.1 direct LIVE triggers
 

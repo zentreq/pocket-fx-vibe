@@ -2,7 +2,7 @@
 
 [Index](Home.md) · [Previous](07-FX-editor.md) · [Next](09-Tempo-and-transport.md)
 
-**Applies to 0.8.0-dev — migration candidate, qualification pending.** Immediate recall only; next-bar recall, full panic and advanced tools remain open. See [migration gates](https://github.com/zentreq/pocket-fx-vibe/blob/main/docs/MIGRATION-0.8.md).
+[0.8.0-dev · version notes](Home.md#versions-and-status)
 
 The 14 core engines are independently implemented for VIBE. Their control domains and factory sound names match the authored Pocket FX library; identical sound to the original hardware is not established. Five additional lanes use verified public Pendel DSP. All lanes have individual MIX/WET. The following descriptions explain the intended behavior, not a guarantee of reference-device equivalence.
 
