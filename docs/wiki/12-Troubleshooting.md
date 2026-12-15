@@ -2,7 +2,7 @@
 
 [Index](Home.md) · [Previous](11-Connections.md) · [Next](13-Architecture-0.8.md)
 
-[0.8.0-dev · version notes](Home.md#versions-and-status)
+[0.8.1-dev · version notes](Home.md#versions-and-status)
 
 ## 12.1 no audio
 
@@ -20,11 +20,11 @@ Keep volume low. K3 SETUP → F1 AUDIO → F2 TEST requests a quiet half-second 
 
 ## 12.2 dry only
 
-Check K4 bypass, B master wet, lane mix, enabled step and PLAY. Try LIVE trigger or FX F4 AUDIT. Loops/grains require input history; delays/reverb need time.
+Check K4 bypass, B master wet, lane mix, enabled step and PLAY. Try LIVE trigger or FX F4 AUDIT. If tails or holds remain, SHIFT+STOP returns to dry monitoring and resets DSP memory. Loops/grains require input history; delays/reverb need time.
 
 ## 12.3 wrong preset
 
-0.7.5 browser CI failed a recall assertion. Candidate changes snapshot handoff to address outstanding queued edits; actual browser regression must verify the correction. BANK shows highlighted vs active identity. Report exact version/group/name/actions if wrong. Do not mix 0.7 and 0.8 controls.
+0.7.5 browser CI failed a recall assertion. 0.8.0-dev passed the actual Chromium worklet regression. 0.8.1-dev adds the next-bar snapshot transaction; check the current CI evidence. If NEXT is shown, the previous preset is intentionally still active until the next bar. Use BANK F5 UNQUEUE to cancel. BANK shows highlighted vs active identity. Report exact version/group/name/actions if wrong. Do not mix 0.7 and 0.8 controls.
 
 ## 12.4 reporting
 

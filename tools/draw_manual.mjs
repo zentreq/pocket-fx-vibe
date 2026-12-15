@@ -48,6 +48,7 @@ function buildDiagrams(){
     "/":["00001","00001","00010","00100","01000","10000","10000"],
     "-":["000","000","000","111","000","000","000"],
     "+":["00000","00100","00100","11111","00100","00100","00000"],
+    "*":["00000","10101","01110","11111","01110","10101","00000"],
     "%":["11001","11010","00010","00100","01000","01011","10011"],
     " ":["000","000","000","000","000","000","000"]
   };
@@ -73,7 +74,7 @@ function buildDiagrams(){
   const svg=(id,w,h,title,body)=>`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" role="img" aria-labelledby="${id}-title"><title id="${id}-title">${esc(title)}</title>
 <style>
   text { font-family: "Univers 45 Light", "Univers LT Std 45 Light", "Univers Next", Univers, "Helvetica Neue", Arial, sans-serif; font-weight: 400; }
-  .ink { fill: #54585c; } .muted { fill: #62676b; }
+  .ink { fill: #7e8388; } .muted { fill: #7e8388; }
   .device { fill: #efeee8; } .keylabel { fill: #26282a; }
   .outline { fill: none; stroke: #878b8f; stroke-width: 1.5; }
   .arrow { color: #777d82; }
@@ -85,16 +86,77 @@ function buildDiagrams(){
 ${body}
 </svg>\n`;
   const add=(id,w,h,title,body)=>out[id+".svg"]=svg(id,w,h,title,body);
+  // One complete 480x320 logical display, using the firmware's actual areas.
+  // Every example retains header, visible content, preset strip, four value
+  // columns and all six contextual captions. No stretching or cropped crops.
+  const neutral="#303236",cell="#414449",panel2="#50545a";
+  const label=(x,y,s,scale=1.5,fill=displayText)=>pixel(x,y,s,scale,fill);
+  function displayFrame(view,group,name,soft,values,{queued=false,run=true,dirty=false,bar="1/2"}={}){
+    let s='<rect class="display-frame" x="0" y="0" width="480" height="320" rx="0" fill="'+neutral+'"/>';
+    s+=rect(0,0,480,3,rgb[2],"none",0)+label(10,9,"POCKET FX",2)+label(160,8,view,1.5,rgb[2]);
+    s+=label(10,27,"WET 100",1.3)+label(150,27,"128.0",1.5)+label(210,27,"MAN",1.3)+label(10,45,bar,1.3);
+    s+=label(276,8,"IN",1.2)+label(276,23,"OUT",1.2)+rect(304,10,66,7,cell,"none",0)+rect(304,25,66,7,cell,"none",0)+rect(304,10,44,7,rgb[4],"none",0)+rect(304,25,38,7,rgb[3],"none",0);
+    s+=label(395,12,run?"RUN":"STOP",1.5)+label(395,28,"STEREO",1.25,rgb[4])+label(395,44,run?"FX ON":"DRY",1.25);
+    s+=rect(8,198,464,18,cell,"none",0)+label(12,203,group,1.2,rgb[2])+label(127,203,name,1.2);
+    if(dirty)s+=label(281,203,"*",1.2,rgb[3]);
+    if(queued)s+=label(300,203,"NEXT",1.2,rgb[3])+label(336,203,"RATCHET ROLL",1.2);
+    for(let i=0;i<4;i++){let x=9+i*117;let [n,v]=values[i];s+=rect(x,218,108,60,cell,"none",0)+label(x+5,223,n,1.25)+circ(x+22,258,15,"#55595e")+line(x+22,258,x+28,250,rgb[2],2)+label(x+43,249,v,1.65);}
+    for(let i=0;i<6;i++)s+=rect(i*80+1,282,78,37,cell,"none",0)+label(i*80+6,296,soft[i],1.3);
+    return s;
+  }
+  const liveValues=[["BITS","10"],["RATE","2824"],["FX MIX","100"],["BPM","128.0"]];
+  const liveKeys=["LOOP","VINYL","FILTER","HOLD","ASSIGN","TAP"];
+  const seqKeys=["LENGTH","TOOLS","PAINT","ERASE","MUTE","TAP"];
+  const editKeys=["BANK-","BANK+","ALL","AUDIT","SOUND","TAP"];
+  function liveDisplay(overlay=false){
+    let s=displayFrame("LIVE","GLITCH","GLITCH GRID",overlay?["CAT-","CAT+","LOAD","","UNQUEUE","BACK"]:liveKeys,liveValues,{queued:false});
+    if(!overlay){
+      for(let j=0;j<3;j++){let x=10+j*155;s+=rect(x,60,148,63,cell,"none",0)+label(x+8,78,liveKeys[j],1.6,rgb[j])+label(x+8,103,String(j+1),1.2);}
+      for(let j=0;j<16;j++)s+=rect(10+j*29,133,25,17,j===4?rgb[2]:cell,"none",0);
+      for(let j=0;j<19;j++)s+=rect(10+j*24,160,20,20,[0,2,9].includes(j)?rgb[j%5]:cell,"none",0);
+      s+=label(10,183,"ACTIVE FX",1.2)+label(310,183,"MASTER WET",1.2)+label(426,182,"100",1.5,rgb[2]);
+    }else{
+      // Visible parts of the underlying live workspace outside the modal.
+      s+=rect(10,60,32,63,cell,"none",0)+rect(438,60,30,63,cell,"none",0);
+      s+=rect(10,133,32,17,cell,"none",0)+rect(438,133,30,17,cell,"none",0);
+      s+=rect(10,160,32,20,cell,"none",0)+rect(438,160,30,20,cell,"none",0);
+      s+=rect(42,57,396,140,"#242527","none",0)+rect(44,59,392,136,"#45484d","none",0)+rect(44,59,392,2,rgb[2],"none",0);
+      s+=label(54,67,"PRESET",1.3)+label(129,67,"REPEAT",1.5,rgb[2])+label(349,67,"1/23",1.3);
+      s+=rect(52,106,376,29,"#60646a","none",0)+rect(52,106,3,29,rgb[2],"none",0)+label(62,115,"RATCHET ROLL",1.5);
+      s+=label(66,141,"NEXT PRESET",1.3)+label(54,163,"TURN DATA / CLICK TO LOAD",1.25)+label(54,180,"NEXT BAR / RETURN BACK",1.25);
+    }
+    return s;
+  }
+  function seqDisplay(){
+    let s=displayFrame("PATTERN","BASIC","INIT",seqKeys,liveValues,{dirty:true,queued:false});
+    const names=["CRUSH","TREM","FILTER","DRIVE","PHASER","WAH","FUZZ","NOISE","LEVEL","LOOP"];
+    for(let j=0;j<4;j++)s+=label(87+j*96,45,String(j+1),1.2);
+    for(let j=0;j<10;j++){let y=58+j*14;s+=rect(8,y,464,13,j===0?panel2:"#3b3e42","none",0)+rect(8,y,3,13,rgb[j%5],"none",0)+label(16,y+2,names[j],1.25);
+      for(let k=0;k<16;k++){let x=86+k*24,on=(j===0&&(k===4||k===12))||(j===2&&k===8)||(j===9&&k===0);
+        s+=rect(x,y+2,20,10,on?rgb[j%5]:k%4===0?"#55595e":cell,"none",0);
+        if(j===0&&k===4)s+=rect(x,y,20,13,"none","#f1f1ed",0);
+        if(k===8)s+=rect(x+8,y+2,4,10,ivory,"none",0);
+      }
+    }
+    return s;
+  }
+  function fxDisplay(){
+    let s=displayFrame("FX EDIT","BASIC","INIT",editKeys,[["BITS","8"],["RATE","48000"],["DRIVE","100"],["LOW","100"]],{run:false,dirty:true});
+    s+=label(10,66,"CRUSH",2.4,rgb[2])+label(10,95,"8 BIT",1.5)+label(350,66,"BANK 1",1.5)+label(350,95,"COARSE",1.3)+label(350,114,"ALL",1.3);
+    return s;
+  }
+  add("grid",480,320,"Complete sequencer display, 480 by 320",seqDisplay());
+  add("editor",480,320,"Complete FX display, 480 by 320",fxDisplay());
+  add("bank",480,320,"Complete BANK overlay on LIVE, 480 by 320",liveDisplay(true));
+  add("triggers",480,320,"Complete LIVE display with assigned triggers, 480 by 320",liveDisplay());
   add("cover",800,156,"Pocket FX VIBE operation manual",
-      text(18,38,"pocket fx vibe",30)+text(18,90,"operation manual",45)+text(20,132,"0.8.0-dev",20,"muted")+rgb.map((c,i)=>rect(540+i*41,46,32,36,c,"#777874",3)).join(""));
+      text(18,38,"pocket fx vibe",30)+text(18,90,"operation manual",45)+text(20,132,"0.8.1-dev",20,"muted")+rgb.map((c,i)=>rect(540+i*41,46,32,36,c,"#777874",3)).join(""));
   // Proportions and control locations follow the supplied physical reference.
   let box=rect(18,18,764,316,ink,"none",5)+rect(18,12,25,328,wood,"none",3)+rect(757,12,25,328,wood,"none",3);
   for(let i=1;i<=4;i++)box+=line(18+i*5,18,18+i*5,334,"#92784e",1)+line(757+i*5,18,757+i*5,334,"#92784e",1);
   box+=knob(65,59,15)+text(65,88,"VOL",13,"device","middle");
   for(let i=0;i<3;i++){let y=116+i*45;box+=circ(65,y,15,ivory)+text(65,y+5,["↩","⌂","⇧"][i],18,"keylabel","middle");}
-  box+=rect(120,43,208,139,screen,"#73767a",3)+pixel(130,53,"LIVE",1.5)+pixel(318,53,"128.0",1.5,displayText,"end");
-  for(let i=0;i<16;i++)box+=rect(130+i*12,91+i%4*3,8,35-i%4*6,rgb[i%6],"none",1);
-  box+=pixel(130,141,"GLITCH GRID",1.5)+pixel(130,158,"F1 F2 F3 F4 F5 F6",1.5);
+  box+='<g transform="translate(120 43) scale(0.43333333333333335)">'+liveDisplay()+'</g>';
   for(let i=0;i<6;i++)box+=button(120+i*35,188,32,24,"F"+(i+1),ivory,12);
   for(let i=0;i<4;i++){let x=393+i*66;box+=knob(x,61,19)+text(x,98,String(i+1),15,"device","middle");}
   box+=knob(718,61,25)+text(718,103,"DATA",15,"device","middle");
@@ -110,19 +172,6 @@ ${body}
       [ [12,134,"input"],[212,155,"active FX"],[446,155,"master wet"],[670,118,"output"] ].map(([x,w,s])=>outline(x,23,w,62)+text(x+w/2,61,s,22,"ink","middle")).join("")+arrow(146,54,208)+arrow(367,54,442)+arrow(601,54,666)+`<path d="M79 85V134H524V85" stroke="#8a8e93" stroke-width="2" fill="none" stroke-dasharray="6 5"/>`+text(301,160,"dry reference / bypass",18,"muted","middle"));
   add("audio-routing",800,147,"Common to BlackHole to VIBE to physical output",
       ["Common","BlackHole","VIBE input","speakers"].map((s,i)=>outline(12+i*201,18,173,68)+text(98.5+i*201,48,s,20,"ink","middle")+text(98.5+i*201,72,["source","2 channels","line input","output"][i],15,"muted","middle")+(i<3?arrow(185+i*201,52,209+i*201):"")).join("")+text(400,125,"do not route output back into BlackHole",19,"muted","middle"));
-  let bank=button(12,102,109,48,"K2 BANK",rgb[1],16)+arrow(121,126,150)+rect(150,16,480,250,ink,"none",6)+rect(162,28,456,226,screen,"none",3)+pixel(174,41,"POCKET FX",2)+pixel(606,41,"128.0",2,displayText,"end")+rect(177,70,426,132,"#50545a","#888b90",3)+pixel(189,81,"GLITCH",2)+pixel(591,81,"1/19",2,displayText,"end")+rect(188,108,404,45,"#656a70","none",2)+pixel(200,121,"GLITCH GRID",3)+pixel(189,174,"TURN DATA / CLICK",2)+pixel(174,221,"ACTIVE: BASIC / INIT",2)+arrow(630,126,658)+externalKnob(724,126,34)+text(724,190,"DATA",20,"ink","middle")+text(724,218,"click",18,"muted","middle");
-  add("bank",800,304,"BANK overlay; turn DATA and click to load",bank+text(400,292,"highlighted is not active until confirmed",19,"muted","middle"));
-  add("triggers",800,177,"Three assigned LIVE performance triggers",
-      ["LOOP","VINYL","FILTER"].map((s,i)=>rect(12+i*264,12,248,109,ink,"none",5)+rect(22+i*264,22,228,45,screen,"none",2)+pixel(136+i*264,36,s,2,rgb[i],"middle")+button(76+i*264,77,120,33,"F"+(i+1),ivory,17)+text(136+i*264,154,"hold / release",20,"ink","middle")).join(""));
-  let grid=rect(12,10,776,220,ink,"none",6)+rect(22,20,756,200,screen,"none",3);
-  for(let i=0;i<4;i++)grid+=pixel(146+i*156,32,String(i+1),2);
-  for(let i=0;i<5;i++){grid+=pixel(35,63+i*30,["LOOP","CRUSH","FILTER","DELAY","LEVEL"][i],2);for(let k=0;k<16;k++){let on=(i*3+k)%7===0||(i===1&&(k===4||k===12));grid+=rect(146+k*38,58+i*30,33,23,on?rgb[i%5]:"#545960",i===1&&k===4?"#ffffff":"#696d72",2);}}
-  grid+=line(146+8*38+16,53,146+8*38+16,208,ivory,2);
-  add("grid",800,305,"Step grid with active steps, edit cursor and playhead",grid+rect(18,248,22,18,rgb[2],"#777874",2)+text(50,263,"active step",18)+rect(244,248,22,18,"#545960","#ffffff",2)+text(276,263,"cursor",18)+line(448,247,448,268,"#888b90",3)+text(462,263,"playhead",18)+text(18,292,"A selects lane · DATA selects and toggles steps",19,"muted"));
-  let editor=rect(12,10,776,158,ink,"none",5)+rect(22,20,756,138,screen,"none",3);
-  for(let i=0;i<4;i++){let x=30+i*187;editor+=rect(x,33,174,112,"#50545a","none",3)+pixel(x+10,46,["BITS","RATE","DRIVE","LOW"][i],2)+pixel(x+10,85,["8","48000","100","100"][i],3)+pixel(x+10,119,"KNOB "+(i+1),1.5);}
-  for(let i=0;i<4;i++)editor+=externalKnob(117+i*187,215,23)+text(117+i*187,267,String(i+1),19,"ink","middle");
-  add("editor",800,286,"Four FX parameter values aligned with encoders 1–4",editor);
   add("effects",800,152,"Four effect families",
       ["time","texture","tone","space"].map((s,i)=>outline(12+i*196,12,188,117)+rect(24+i*196,25,23,23,rgb[i],"#777874",2)+text(59+i*196,44,s,22)+text(106+i*196,83,["loop / vinyl","grain / crush","filter / tonal","delay / level"][i],17,"ink","middle")+text(106+i*196,108,["repeat","modulate","shape","echo"][i],16,"muted","middle")).join(""));
   let clock=line(45,76,755,76,"#8a8e93",2);

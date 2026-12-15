@@ -2,11 +2,11 @@
 
 [Index](Home.md) · [Previous](04-Presets.md) · [Next](06-Sequencer.md)
 
-[0.8.0-dev · version notes](Home.md#versions-and-status)
+[0.8.1-dev · version notes](Home.md#versions-and-status)
 
 ## 5.1 direct LIVE triggers
 
-![Performance buttons](assets/triggers.svg)
+![Complete LIVE workspace](assets/triggers.svg)
 
 Press K1 LIVE. F1–3 show assigned effect names. Hold to trigger; release ends that manual hold. Multiple buttons may be held. A sequenced lane may remain active independently. LIVE shows three assignment panels, beat phase, active lanes, preset identity and four parameters.
 
@@ -20,7 +20,7 @@ F4 HOLD toggles the selected latch; SHIFT+F4 releases all latches. B adjusts mas
 
 ## 5.4 record
 
-Press REC and play triggers/latches rhythmically. REC toggles recording; STOP ends transport and recording. PLAY replays steps and primary pairs. No waveform recording. No extra PERFORM page required.
+Press REC and play triggers/latches rhythmically. Recording cannot start while a pattern recall is queued; unqueue it first. REC toggles recording; STOP ends transport and recording. PLAY replays steps and primary pairs. No waveform recording. No extra PERFORM page required.
 
 ---
 

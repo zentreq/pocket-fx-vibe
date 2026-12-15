@@ -2,7 +2,7 @@
 
 [Index](Home.md) · [Previous](02-Controls.md) · [Next](04-Presets.md)
 
-[0.8.0-dev · version notes](Home.md#versions-and-status)
+[0.8.1-dev · version notes](Home.md#versions-and-status)
 
 ## 3.1 load pocket fx
 
@@ -24,7 +24,7 @@ Set monitoring volume low. Select physical speaker/headphone output and audio in
 4. Press PLAY.
 5. Turn B to reduce overall wet mix; K4 bypasses. STOP stops sequence, not monitoring.
 
-Browse another pattern while playing; it should not change audio until confirmed. This candidate applies immediately, not next-bar quantized.
+Browse another pattern while playing; it should not change audio until confirmed. While playing, the confirmed preset is queued for the next four-beat bar by default. NEXT identifies the queued preset. CLOCK offers LOAD NOW for immediate switching. Stop or use BANK F5 UNQUEUE to cancel the queue.
 
 ---
 

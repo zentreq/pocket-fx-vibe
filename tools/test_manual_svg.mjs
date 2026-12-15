@@ -15,15 +15,20 @@ try {
     await page.emulateMedia({colorScheme:mode});
     for(const name of names){
       const svg=fs.readFileSync(path.join(dir,name),'utf8');
+      if(['grid.svg','editor.svg','bank.svg','triggers.svg'].includes(name))assert(svg.includes('viewBox="0 0 480 320"'),name+' full display ratio');
       await page.setContent('<!doctype html><meta charset="utf-8"><style>body{margin:0;color-scheme:'+mode+';background:'+(mode==='dark'?'#0d1117':'#ffffff')+'}svg{display:block;width:100%;height:auto;max-width:800px}</style>'+svg);
       await page.evaluate(()=>document.fonts.ready);
       const result=await page.evaluate(()=>{
         const svg=document.querySelector('svg'),v=svg.viewBox.baseVal;
         const labels=[...svg.querySelectorAll('text,g.pixel')].map(e=>{
           const b=e.getBBox(),fit=e.getAttribute('data-fit');
-          return {label:e.getAttribute('aria-label')||e.textContent,x:b.x,y:b.y,w:b.width,h:b.height,fit:fit?fit.split(' ').map(Number):null};
+          const matrix=svg.getCTM().inverse().multiply(e.getCTM());
+          const pts=[[b.x,b.y],[b.x+b.width,b.y],[b.x,b.y+b.height],[b.x+b.width,b.y+b.height]].map(([x,y])=>new DOMPoint(x,y).matrixTransform(matrix));
+          const xs=pts.map(p=>p.x),ys=pts.map(p=>p.y);
+          return {label:e.getAttribute('aria-label')||e.textContent,x:Math.min(...xs),y:Math.min(...ys),w:Math.max(...xs)-Math.min(...xs),h:Math.max(...ys)-Math.min(...ys),fit:fit?fit.split(' ').map(Number):null};
         });
         const errors=[],tol=1.5;
+        for(const screen of svg.querySelectorAll('.display-frame')){const b=screen.getBBox();if(b.width!==480||b.height!==320)errors.push('display must retain 480x320');}
         const within=(a,x,y,w,h)=>a.x>=x-tol&&a.y>=y-tol&&a.x+a.w<=x+w+tol&&a.y+a.h<=y+h+tol;
         for(const a of labels){
           if(!within(a,v.x,v.y,v.width,v.height))errors.push('out of viewBox: '+JSON.stringify(a));
@@ -36,7 +41,7 @@ try {
         const ink=svg.querySelector('.ink'),fill=ink?getComputedStyle(ink).fill:null;
         return {errors,count:labels.length,fill};
       });
-      if(result.fill)assert.equal(result.fill,mode==='dark'?'rgb(211, 213, 215)':'rgb(84, 88, 92)',name+' theme');
+      if(result.fill)assert.equal(result.fill,mode==='dark'?'rgb(211, 213, 215)':'rgb(126, 131, 136)',name+' theme');
       for(const e of result.errors)errors.push(mode+' '+name+': '+e);
       console.log(mode+' '+name+': '+result.count+' labels, '+result.errors.length+' geometry issues');
     }

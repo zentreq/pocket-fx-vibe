@@ -2,11 +2,11 @@
 
 [Index](Home.md) · [Previous](05-Live-performance.md) · [Next](07-FX-editor.md)
 
-[0.8.0-dev · version notes](Home.md#versions-and-status)
+[0.8.1-dev · version notes](Home.md#versions-and-status)
 
 ## 6.1 grid
 
-![Step grid legend](assets/grid.svg)
+![Complete 480 × 320 sequencer display](assets/grid.svg)
 
 K6 SEQ opens the 16-step view of the current bar. A selects lane, DATA selects step, click toggles. Colored cells are enabled, outline is edit cursor, line is playhead. All 19 lanes scroll.
 
@@ -20,7 +20,20 @@ F1 LENGTH overlay: turn DATA to choose 1/2/4/8/16/32/64, click to commit. A shor
 
 ## 6.4 paint and erase
 
-In SEQ hold F3 PAINT or F4 ERASE while running to edit at playhead. When stopped these set/clear the selected cell. F2 TOOLS is a reserved overlay with no destructive actions. Copy/paste, undo, probability, ratchets and song chains remain planned.
+In SEQ hold F3 PAINT or F4 ERASE while running to edit at playhead. When stopped these set/clear the selected cell. F2 TOOLS opens a DATA-operated menu.
+
+## 6.5 pattern tools
+
+| Tool | Scope |
+|---|---|
+| COPY LANE | Selected lane/bar; enabled cells and both automated values |
+| PASTE LANE | Replace selected lane/bar from lane clipboard |
+| CLEAR LANE | Clear selected lane/bar |
+| COPY BAR | All 19 lanes in selected bar, including pairs |
+| PASTE BAR | Replace selected bar from bar clipboard |
+| CLEAR BAR | Clear all steps in selected bar |
+
+Select source lane/bar, press F2, turn DATA to COPY LANE or COPY BAR and click. Navigate to the destination and choose matching PASTE. Click again to confirm replacement. CLEAR also requires a second click. RETURN cancels before confirmation. Copying does not modify the pattern; the temporary clipboard holds either a lane or bar and does not copy lane-wide values. Undo/redo, probability, ratchets and song chains remain planned.
 
 ---
 

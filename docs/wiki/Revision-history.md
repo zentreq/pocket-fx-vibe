@@ -2,6 +2,10 @@
 
 [Index](Home.md) · [Previous](13-Architecture-0.8.md)
 
+## 0.8.1-dev — software gates and complete displays
+
+Added default next-four-beat-bar preset recall, LOAD NOW / LOAD NEXT BAR clock options, BANK UNQUEUE and stop cancellation. Audio commits the immutable prepared snapshot before UI publication. Added bounded DSP-memory reset and immediate dry panic on SHIFT+STOP, with project retained. SEQ TOOLS copies, pastes and clears lane/bar step pairs with confirmation. No outgoing musical notes generated. All display-centric SVGs (LIVE, BANK, SEQ, FX and embedded Box display) are complete 480 × 320 logical views at 3:2, including header, active preset, all four value columns and F captions. Raised fallback contrast and moved small legends to prose. New native/browser regression and display aspect checks added; results tracked in migration report. Hardware qualification remains separate.
+
 ## Visual system — 2026-12-15
 
 All 14 diagrams redrawn as flat transparent SVG, with neutral gray displays, charcoal hardware, ivory buttons, pastel K keys and wood sides. External diagram typography prefers locally available Univers Light and falls back to Helvetica/Arial. Pixel lettering within display areas is independently drawn in a 7-row grid; SIDEKICK's TX-6-style documentation was reviewed as a visual reference only, with no imported glyph data. GitHub Wiki prose retains the platform font because custom page CSS is unsupported. No font files embedded or distributed. Repeated development banners shortened to a version-notes link. Added generation and two-theme visual layout checks. No operational change: documentation and illustration refinement only.

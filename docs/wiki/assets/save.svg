@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="800" height="126" viewBox="0 0 800 126" role="img" aria-labelledby="save-title"><title id="save-title">Stop, open SAVE, choose slot, confirm</title>
 <style>
   text { font-family: "Univers 45 Light", "Univers LT Std 45 Light", "Univers Next", Univers, "Helvetica Neue", Arial, sans-serif; font-weight: 400; }
-  .ink { fill: #54585c; } .muted { fill: #62676b; }
+  .ink { fill: #7e8388; } .muted { fill: #7e8388; }
   .device { fill: #efeee8; } .keylabel { fill: #26282a; }
   .outline { fill: none; stroke: #878b8f; stroke-width: 1.5; }
   .arrow { color: #777d82; }

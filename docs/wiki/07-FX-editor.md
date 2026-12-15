@@ -2,11 +2,13 @@
 
 [Index](Home.md) · [Previous](06-Sequencer.md) · [Next](08-Effects-reference.md)
 
-[0.8.0-dev · version notes](Home.md#versions-and-status)
+[0.8.1-dev · version notes](Home.md#versions-and-status)
 
 ## 7.1 parameters
 
-![Parameter banks](assets/editor.svg)
+![Complete FX editor display](assets/editor.svg)
+
+The full display includes sound, parameter-bank position, scope, preset identity, four values and six contextual actions.
 
 K5 FX opens the lane without auditioning. A chooses lane, 1–4 change four displayed bank values, F1/F2 previous/next bank. Hold SHIFT while turning 1–4 for fine state increments. B master mix; MIX/WET parameter lane mix.
 

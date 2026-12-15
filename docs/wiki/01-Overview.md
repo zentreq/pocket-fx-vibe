@@ -2,7 +2,7 @@
 
 [Index](Home.md) · [Next](02-Controls.md)
 
-[0.8.0-dev · version notes](Home.md#versions-and-status)
+[0.8.1-dev · version notes](Home.md#versions-and-status)
 
 ## 1.1 the box
 

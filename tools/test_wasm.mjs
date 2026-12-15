@@ -19,7 +19,7 @@ function host(rate,store=new Map(),fixture=null){
         for(let i=n;i<256;++i)assert(Number.isNaN(io[256+i])&&Number.isNaN(io[512+i]));return diff/n;
     }
     const draw=()=>x.vibe_wasm_draw(),event=(id,d)=>x.vibe_wasm_event(3,id,d,0,0),button=id=>{event(id,1);draw();event(id,0);draw();},enc=(id,v)=>{x.vibe_wasm_event(4,id,0,v,0);draw();},param=(id,v)=>x.vibe_wasm_param_set(id,v);
-    const get=id=>x.vibe_wasm_param_value(id);
+    const get=id=>{draw();return x.vibe_wasm_param_value(id);};
     const shift=id=>{event(6,1);button(id);event(6,0);draw();};
     const page=()=>{draw();return new TextDecoder().decode(new Uint8Array(x.memory.buffer,x.vibe_wasm_link()+4,20)).split("\0")[0];};
     return {x,block,draw,event,button,enc,param,get,requests,store,shift,page};
@@ -153,6 +153,7 @@ for(const rate of rates){
     h.enc(6,1);h.enc(4,20);h.enc(5,20);h.button(16);assert.equal(h.get(6),before);
     h.button(11);h.enc(6,1);h.button(24);assert.equal(h.page(),'LIVE');h.block(256,true);
     assert.deepEqual([h.get(23),h.get(2),h.get(6)],[6,6,250]);
+    h.shift(12);h.enc(6,7);h.button(24); // explicit immediate switching for this regression
     h.button(23);let diff=0;for(let i=0;i<750;++i)diff+=h.block(256,true);assert(diff>0.1);
     h.button(11);h.enc(6,19);h.button(24);h.block(256,true);assert.equal(h.get(6),273);
     h.button(11);h.button(0);h.button(24);h.block(256,true);assert.equal(h.get(6),250);
@@ -162,4 +163,56 @@ for(const rate of rates){
     h.shift(12);assert.equal(h.page(),'CLOCK');h.button(16);h.shift(11);assert.equal(h.page(),'SAVE');h.button(16);
     h.button(12);h.button(0);assert.equal(h.page(),'SETUP');h.button(1);h.block(256,true);assert(h.block(128,true)>=0);
     console.log('0.8 global K map, queued edit recall, DATA-only browse, page return, reserved keys and overlays PASS');
+}
+
+/* Default next-bar recall is audio-owned. Parameter/identity publication follows commit.
+   Cancel and STOP preserve the current project; host beat jumps do not invent a bar. */
+{
+    const h=host(48000);
+    h.param(20,0);h.param(18,120);h.button(23);for(let i=0;i<40;++i)h.block(256,true);
+    h.button(11);h.enc(6,1);h.button(24);
+    assert.equal(h.get(6),273,'queued selection does not publish new parameters');
+    for(let i=0;i<320;++i)assert.equal(h.block(256,true),0,'old INIT audio until next bar');
+    assert.equal(h.get(6),273);
+    for(let i=0;i<20;++i)h.block(256,true);
+    assert.deepEqual([h.get(23),h.get(2),h.get(6)],[6,6,250],'new pattern at next bar');
+    h.button(11);h.enc(6,19);h.button(24);h.button(11);h.button(4);h.button(16);
+    for(let i=0;i<400;++i)h.block(256,true);assert.equal(h.get(6),250,'UNQUEUE cancels');
+    h.button(11);h.enc(6,19);h.button(24);h.button(22);h.block(256,true);assert.equal(h.get(6),250,'STOP cancels');
+    h.button(23);h.shift(12);h.enc(6,7);h.button(24);h.button(11);h.enc(6,19);h.button(24);h.block(128,true);assert.equal(h.get(6),273,'explicit immediate recall');
+    console.log('Next-bar recall, old-state retention, explicit cancellation, STOP and immediate mode PASS');
+}
+{
+    const h=host(48000),dv=new DataView(h.x.memory.buffer),tp=h.x.vibe_wasm_transport();
+    h.param(20,0);dv.setInt32(tp,1,true);dv.setInt32(tp+4,1,true);dv.setFloat32(tp+8,120,true);dv.setInt32(tp+12,4,true);dv.setInt32(tp+16,4,true);
+    dv.setFloat64(tp+24,3.8,true);h.button(23);h.block(128,true);h.button(11);h.enc(6,1);h.button(24);
+    dv.setFloat64(tp+24,3.95,true);h.block(128,true);assert.equal(h.get(6),273);
+    dv.setFloat64(tp+24,4,true);h.block(128,true);assert.equal(h.get(6),250,'host next bar commits');
+    console.log('Host-controlled four-beat boundary recall PASS');
+}
+/* TOOLS copies cell enable and packed primary automation, not whole lane parameters. */
+{
+    const h=host(48000);h.param(20,0);h.param(0,0);h.param(2,12);h.param(3,10);h.button(15);h.enc(6,4);h.button(24);h.block(128,true);
+    const tool=(index,confirm=false)=>{h.button(1);h.enc(6,index);h.button(24);if(confirm)h.button(24);h.block(128,true);};
+    tool(0);h.button(8);tool(1,true); // copy selected lane bar 1, paste bar 2
+    tool(3);h.button(7);tool(5,true); // copy bar 2, clear bar 1
+    tool(4,true); // paste complete bar back
+    tool(2,true); // clear just selected lane in bar 1
+    h.shift(11);h.button(24);
+    const saved=h.store.get('pat-00.v1');assert(saved);const d=new DataView(saved.buffer,saved.byteOffset,saved.byteLength);
+    assert.equal(d.getUint32(372+4*4,true),0,'clear lane bar 1');
+    assert.equal(d.getUint32(372+20*4,true),(0x80000000|12|(10<<10))>>>0,'paste exact automated pair to bar 2');
+    console.log('TOOLS copy/paste/clear lane and bar exact stored cell PASS');
+}
+/* Panic must be dry on its first callback, clear old delay/reverb memory
+   in bounded chunks and preserve the project. */
+for(const rate of rates){
+    const h=host(rate,new Map(),(n,r,c)=>n<r?0.25*Math.sin(n*0.07):0);
+    h.param(20,0);h.param(0,17);h.button(14);h.button(3);
+    for(let i=0;i<Math.ceil(rate/256);++i)h.block(256,true);
+    h.shift(22);assert.equal(h.block(128,true),0,'panic first block dry');
+    let worst=0;for(let i=0;i<100;++i){const start=performance.now();assert.equal(h.block(128,true),0,'panic reset dry');worst=Math.max(worst,performance.now()-start);}
+    h.button(3);for(let i=0;i<Math.ceil(rate/256);++i)assert.equal(h.block(256,true),0,'no stale delay after reset');
+    assert.equal(h.get(0),17,'panic keeps project/lane');
+    console.log('Panic dry / reset / no stale tail '+rate+' Hz PASS; max reset callback incl JS '+worst.toFixed(3)+' ms');
 }

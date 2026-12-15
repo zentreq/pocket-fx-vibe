@@ -94,6 +94,19 @@ try{
     });
     console.log('BANK ordered event and frame evidence',JSON.stringify(bank));assert.deepEqual(bank.values,[6,6,250],'actual worklet BANK + DATA recall');
     console.log('Actual SDK single-encoder BANK recall PASS');
+    const transition=await page.evaluate(async()=>{
+        h.param(18,120);h.button(23);await h.delay(120);
+        h.button(11);h.enc(6,19);h.button(24);await h.delay(120);
+        const queued=(await h.frame()).pv[6];
+        await h.delay(2100);const applied=(await h.frame()).pv[6];
+        h.button(11);h.enc(6,-19);h.button(24);h.button(11);h.button(4);h.button(16);
+        await h.delay(2100);const canceled=(await h.frame()).pv[6];
+        h.ev(3,6,1);h.button(22);h.ev(3,6,0);await h.delay(350);
+        h.button(11);h.enc(6,-19);h.button(24);await h.delay(150);
+        return {queued,applied,canceled,back:(await h.frame()).pv[6],errors:h.errors};
+    });
+    assert.deepEqual([transition.queued,transition.applied,transition.canceled,transition.back],[250,273,273,250]);assert.equal(transition.errors.length,0);
+    console.log('Actual SDK next-bar recall / UNQUEUE / panic / stopped recall PASS',JSON.stringify(transition));
     const stored=await page.evaluate(async()=>{
         // Restore INIT before the independent storage fixture.
         h.button(11);h.enc(6,-1);h.button(24);await h.delay(100);
