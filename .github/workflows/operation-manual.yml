@@ -1,0 +1,63 @@
+name: Operation manual
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Validate manual, diagrams and same-change documentation
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before || '' }}
+        run: python3 tools/wiki_manual.py --base "$BASE"
+  publish:
+    needs: validate
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency:
+      group: operation-manual-wiki
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+      - name: Publish reviewed chapters to GitHub Wiki
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          auth="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+          echo "::add-mask::$auth"
+          export GIT_TERMINAL_PROMPT=0
+          config="http.https://github.com/.extraheader=AUTHORIZATION: basic $auth"
+          dest="$RUNNER_TEMP/pocket-fx-wiki"
+          if ! git -c "$config" clone "https://github.com/${GITHUB_REPOSITORY}.wiki.git" "$dest"; then
+            echo "::error::Wiki Git repository unavailable. Initialize the first Wiki page on GitHub (Wiki > Create the first page > Save Page), then rerun this job. If it is already initialized, check repository permissions."
+            exit 1
+          fi
+          sha="$(git rev-parse HEAD)"
+          python3 tools/wiki_manual.py --stage "$dest" --sha "$sha"
+          git -C "$dest" config user.name "github-actions[bot]"
+          git -C "$dest" config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git -C "$dest" add --all
+          if ! git -C "$dest" diff --cached --quiet; then
+            git -C "$dest" commit -m "Publish Pocket FX operation manual from ${sha:0:12}"
+            git -C "$dest" -c "$config" push origin HEAD
+          fi
+          local_head="$(git -C "$dest" rev-parse HEAD)"
+          branch="$(git -C "$dest" symbolic-ref --short HEAD)"
+          remote_head="$(git -C "$dest" -c "$config" ls-remote origin "refs/heads/$branch" | cut -f1)"
+          test "$local_head" = "$remote_head"
+          echo "Wiki default branch verified at $local_head; manual source $sha"
+          echo "Published manual: https://github.com/${GITHUB_REPOSITORY}/wiki" >> "$GITHUB_STEP_SUMMARY"
