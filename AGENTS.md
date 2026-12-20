@@ -1,5 +1,7 @@
 # Pocket FX VIBE contributor guidance
 
+Follow the [ZenTreq standard](https://github.com/zentreq/occean#principles) alongside the project-specific requirements below.
+
 - Read docs/INTERACTION-0.8.md before modifying UI, controls, navigation, transport or adding a feature. It is the maintainer-approved target contract, not the current binary's implemented map.
 - Follow docs/MIGRATION-0.8.md and docs/ROADMAP.md. Do not repurpose permanent K keys, B master wet/dry or DATA-only browsing without explicit maintainer approval. Keep the physical VIBE Box baseline; no mandatory pads, keyboard, touch or ENTER.
 - Maintain one action map for dispatch, visible captions and help; preserve SDK host-reserved gestures. Reserved features must not pretend to work. Don't change sound or transport from navigation alone.
