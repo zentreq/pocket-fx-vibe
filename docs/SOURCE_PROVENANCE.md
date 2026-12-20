@@ -57,7 +57,7 @@ The following exact public Pendel blobs are imported unchanged under vendor/pend
 | src/dsp/pd_osc.h | ac9a91fe6f5f79a4f606c2b3b1c093f43a7544bb |
 | tools/gen_tables.py | 8d45e53430034f8149ddbfc42be3df49f8227408 |
 
-Original [CREDITS.md](https://github.com/hugelton/Pendel/blob/be86aebf74c1342734f8c9b411170b4562b82667/CREDITS.md) retained. No upstream hardware/UI/assets or presets imported. Other screened files above remain candidates only.
+Original [CREDITS.md](https://github.com/hugelton/Pendel/blob/be86aebf74c1342734f8c9b411170b4562b82667/CREDITS.md) retained. The [local copy](../vendor/pendel/CREDITS.md) points its six licence links to this exact upstream revision. The credit text is unchanged. No upstream hardware/UI/assets or presets imported. Other screened files above remain candidates only.
 
 The pinned SDK's **sdk/NOTICE**, **sdk/LICENSE-FONTS** and **sdk/src/vibe_font.c** agree on Roboto Condensed and Archivo (OFL-1.1); the root NOTICE is stale about the font. The actual SDK subdirectory notices are preserved under licenses/. Only the SDK and its open-source build/check tooling are needed, not the emulator or proprietary host.
 

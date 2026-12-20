@@ -2,6 +2,10 @@ name: Operation manual
 on:
   push:
     branches: [main]
+    paths:
+      - 'docs/wiki/**'
+      - 'tools/wiki_manual.py'
+      - 'tools/draw_manual.mjs'
   pull_request:
   workflow_dispatch:
 permissions:
